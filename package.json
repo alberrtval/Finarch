@@ -3,11 +3,14 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "engines": { "node": ">=22.18" },
+  "engines": {
+    "node": ">=22.18"
+  },
   "scripts": {
     "desarrollo": "vite",
     "construir": "tsc --noEmit && vite build",
     "probar": "npm run construir && vite preview --host --port 8080 --strictPort",
+    "publicar": "npm run pruebas && npm run construir && wrangler deploy",
     "pruebas": "node --test \"pruebas/*.test.ts\""
   },
   "dependencies": {
@@ -20,6 +23,7 @@
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.4.0",
     "typescript": "^7.1.2",
-    "vite": "^8.4.6"
+    "vite": "^8.4.6",
+    "wrangler": "4.177.0"
   }
 }
