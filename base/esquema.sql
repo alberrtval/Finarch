@@ -18,7 +18,7 @@ create index miembros_usuario on public.miembros (usuario);
 create sequence public.filas_orden;
 create table public.filas (
   espacio uuid not null references public.espacios on delete cascade,
-  tabla text not null check (tabla in ('perfil', 'cuentas', 'categorias', 'plantillas', 'saltos', 'movimientos')),
+  tabla text not null check (tabla in ('perfil', 'cuentas', 'categorias', 'plantillas', 'saltos', 'movimientos', 'amigos', 'deudas')),
   id text not null check (char_length(id) between 1 and 80),
   valor jsonb not null check (jsonb_typeof(valor) = 'object' and (valor->>'id') is not distinct from id and pg_column_size(valor) < 16384),
   op text not null check (char_length(op) between 1 and 40),

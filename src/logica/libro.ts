@@ -15,7 +15,8 @@ export type Plantilla = { id: string; clase: "sueldo" | "fijo"; nombre: string; 
 export type Salto = { id: string; plantilla: string; mes: Mes; borrado?: number };
 export type Parte = { id: string; monto: Centavos };
 export type Movimiento = {
-  id: string; clase: "gasto" | "ingreso" | "transferencia" | "pago" | "ajuste"; // ajuste: sale de cuadrar, no es gasto ni ingreso, y su monto puede ser negativo
+  id: string; /* cobro: un amigo te pagó (4.9). abono: pagaste una parte de una deuda (3.1) */
+  clase: "gasto" | "ingreso" | "transferencia" | "pago" | "ajuste" | "cobro" | "abono"; // ajuste: sale de cuadrar, no es gasto ni ingreso, y su monto puede ser negativo
   fecha: Fecha; creado: number; monto: Centavos;
   cuenta: string;            // de dónde sale, o a dónde entra si es un ingreso
   destino?: string;          // transferencia: la otra cuenta. Pago: la tarjeta de crédito
@@ -23,18 +24,26 @@ export type Movimiento = {
   plantilla?: string; mes?: Mes; cierra?: boolean; // de qué sueldo o gasto fijo viene, y si con eso quedó completo
   tipo?: TipoGasto;          // el que tenía su categoría ese día: si después la cambias, este no cambia (8.2)
   cubre?: Parte[];           // pago: qué compras cubrió y con cuánto, para siempre (1.10)
+  reparte?: Parte[];         // gasto compartido: cuánto le toca a cada amigo. Lo demás es "Mi parte" (4.8)
+  amigo?: string; sobra?: Centavos; // cobro: quién te pagó. En "cubre" va qué pagó, y "sobra" es lo que te dio de más, un ingreso (4.4)
+  deuda?: string;            // abono: a qué deuda. Lleva categoría solo si es gasto (3.2)
   corrige?: { pago: string; monto: Centavos }[]; // al borrarlo se corrigieron estos pagos (9.6)
   borrado?: number;
 };
+export type Amigo = { id: string; nombre: string; orden: number; borrado?: number };
+/* El origen decide si el abono es gasto (3.2): solo lo es en "plazos" */
+export type Origen = "prestado" | "plazos" | "parte";
+/* total: lo que faltaba el día "desde". viene: el gasto compartido que borraste, si la deuda nació de ahí (9.6) */
+export type Deuda = { id: string; nombre: string; origen: Origen; total: Centavos; desde: Fecha; amigo?: string; categoria?: string; viene?: string; orden: number; borrado?: number };
 export type Perfil = { id: "perfil"; inicio: Fecha | null; paso: number; listo: boolean; visto: Fecha | null };
 
-export type Tablas = { perfil: Perfil; cuentas: Cuenta; categorias: Categoria; plantillas: Plantilla; saltos: Salto; movimientos: Movimiento };
+export type Tablas = { perfil: Perfil; cuentas: Cuenta; categorias: Categoria; plantillas: Plantilla; saltos: Salto; movimientos: Movimiento; amigos: Amigo; deudas: Deuda };
 export type Tabla = keyof Tablas;
 export type Libro = { [T in Tabla]: Record<string, Tablas[T]> };
 export type Cambio = { [T in Tabla]: { t: T; v: Tablas[T] } }[Tabla];
 
 export const PERFIL: Perfil = { id: "perfil", inicio: null, paso: 1, listo: false, visto: null };
-export const libroVacio = (): Libro => ({ perfil: {}, cuentas: {}, categorias: {}, plantillas: {}, saltos: {}, movimientos: {} });
+export const libroVacio = (): Libro => ({ perfil: {}, cuentas: {}, categorias: {}, plantillas: {}, saltos: {}, movimientos: {}, amigos: {}, deudas: {} });
 export const perfilDe = (l: Libro): Perfil => l.perfil["perfil"] ?? PERFIL;
 
 export function aplicar(l: Libro, cambios: Cambio[]): Libro {
@@ -55,6 +64,8 @@ export const esCredito = (c: Cuenta) => c.tipo === "credito";
 export const propias = (l: Libro) => activas(l).filter(c => !esCredito(c));
 export const tarjetas = (l: Libro) => activas(l).filter(esCredito);
 export const plantillasDe = (l: Libro, clase?: Plantilla["clase"]) => porOrden(l.plantillas).filter(p => !clase || p.clase === clase);
+export const amigosDe = (l: Libro) => porOrden(l.amigos);
+export const deudasDe = (l: Libro) => porOrden(l.deudas);
 export const siguienteOrden = (r: Record<string, { orden: number }>) => Object.values(r).reduce((m, x) => Math.max(m, x.orden), 0) + 1;
 export const vivos = (l: Libro) => Object.values(l.movimientos).filter(m => !m.borrado).sort((a, b) => (a.fecha < b.fecha ? -1 : a.fecha > b.fecha ? 1 : a.creado - b.creado || (a.id < b.id ? -1 : 1)));
 

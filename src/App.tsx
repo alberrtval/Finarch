@@ -14,10 +14,12 @@ import { alMedir, viajar } from "./navegacion/viaje.ts";
 import { apagarVidrioSolo, vigilaVidrio } from "./navegacion/ajustes.ts";
 import { crearVigia } from "./logica/fluidez.ts";
 import { perfilDe } from "./logica/libro.ts";
+import { Amigos, Cobrar, PantallaAmigo } from "./pantallas/Amigos.tsx";
 import { Anotar } from "./pantallas/Anotar.tsx";
 import { Cuadrar } from "./pantallas/Cuadrar.tsx";
 import { Cuenta } from "./pantallas/Cuenta.tsx";
 import { Confirmar } from "./pantallas/Confirmar.tsx";
+import { Abonar, Deudas, FichaDeuda, PantallaDeuda } from "./pantallas/Deudas.tsx";
 import { HojaMovimiento } from "./pantallas/HojaMovimiento.tsx";
 import { HojaPruebas } from "./pantallas/HojaPruebas.tsx";
 import { Inicio } from "./pantallas/Inicio.tsx";
@@ -137,11 +139,11 @@ export function App() {
 const Contenido = memo(function Contenido({ ruta, carga }: { ruta: Ruta; carga: Estado["carga"] }) {
   /* Al recargar dentro de una pantalla, primero se lee lo guardado: así ningún formulario nace vacío */
   if (carga !== "lista" && ruta.pantalla !== "inicio") return <><Cabecera titulo="" /><div className="rueda"><Segun filas={5}>{null}</Segun></div></>;
-  const id = ruta.id ?? "", c = almacen.estado().libro.cuentas[id];
+  const id = ruta.id ?? "", l = almacen.estado().libro, c = l.cuentas[id], d = l.deudas[id], a = l.amigos[id];
   switch (ruta.pantalla) {
     case "mes": return <Mes />;
     case "anotar": return <Anotar {...(id && { cuadre: id })} />;
-    case "editar": { const m = almacen.estado().libro.movimientos[id]; if (m && !m.borrado && m.clase !== "ajuste") return <Anotar edita={m} />; break; }
+    case "editar": { const m = l.movimientos[id]; if (!m || m.borrado || m.clase === "ajuste") break; return m.clase === "cobro" ? <Cobrar id={m.amigo!} edita={m} /> : m.clase === "abono" ? <Abonar id={m.deuda!} edita={m} /> : <Anotar edita={m} />; }
     case "cuadrar": return <Cuadrar {...(c && { id })} />;
     case "movimientos": return <Movimientos />;
     case "perfil": return <Perfil />;
@@ -152,6 +154,13 @@ const Contenido = memo(function Contenido({ ruta, carga }: { ruta: Ruta; carga: 
     case "ficha-fijo": return <PantallaFijo id={id} />;
     case "categorias": return <Categorias />;
     case "ficha-categoria": return <PantallaCategoria id={id} />;
+    case "deudas": return <Deudas />;
+    case "deuda": if (d && !d.borrado) return <PantallaDeuda id={id} />; break;
+    case "ficha-deuda": if (!d?.borrado) return <FichaDeuda id={id} />; break;
+    case "abonar": if (d && !d.borrado) return <Abonar id={id} />; break;
+    case "amigos": return <Amigos />;
+    case "amigo": if (a && !a.borrado) return <PantallaAmigo id={id} />; break;
+    case "cobrar": if (a && !a.borrado) return <Cobrar id={id} />; break;
     case "confirmar": return <Confirmar id={id} />;
     case "pagar": if (c) return <Pagar id={id} />; break;
     case "cuenta": if (c) return <Cuenta id={id} />; break;

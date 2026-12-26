@@ -32,7 +32,7 @@ export function PrimerUso() {
         <Segun filas={5}>
           <div key={otroDia ? "otro" : paso} className="paso">
             <h1 className="titulo entra">{otroDia ? "Seguimos donde quedaste" : TITULO[paso]}</h1>
-            {otroDia ? <OtroDia cambiar={cambiar} /> : paso === 1 ? <Dinero seguir={seguir} /> : paso === 2 ? <Credito seguir={seguir} /> : paso === 3 ? <Categorias seguir={c => cambiar({ paso: 4 }, c)} /> : paso === 4 ? <Plantillas key="s" clase="sueldo" seguir={seguir} /> : paso === 5 ? <Plantillas key="f" clase="fijo" seguir={seguir} /> : <Listo terminar={() => { cambiar({ listo: true }); ir({ pantalla: "anotar" }); }} />}
+            {otroDia ? <OtroDia cambiar={cambiar} /> : paso === 1 ? <Dinero seguir={seguir} /> : paso === 2 ? <Credito seguir={seguir} /> : paso === 3 ? <Categorias seguir={c => cambiar({ paso: 4 }, c)} /> : paso === 4 ? <Plantillas key="s" clase="sueldo" seguir={seguir} /> : paso === 5 ? <Plantillas key="f" clase="fijo" seguir={seguir} /> : <Listo terminar={a => { cambiar({ listo: true }); ir({ pantalla: a }); }} />}
           </div>
         </Segun>
       </div>
@@ -128,7 +128,7 @@ function Plantillas({ clase, seguir }: { clase: "sueldo" | "fijo"; seguir: () =>
   );
 }
 
-function Listo({ terminar }: { terminar: () => void }) {
+function Listo({ terminar }: { terminar: (a: "anotar" | "deudas") => void }) {
   const r = useResumen(), avisos = r.pendientes.filter(yaAvisa);
   return (
     <>
@@ -137,7 +137,8 @@ function Listo({ terminar }: { terminar: () => void }) {
         {r.debe > 0 && <p className="texto-2">Ya incluye <Monto v={-r.debe} /> de tarjetas de crédito</p>}
       </div>
       {avisos.length > 0 && <div className="tarjeta vidrio alto entra" style={turno(2)}><span className="rotulo">Avisos</span>{avisos.map(a => <div key={a.id} className="linea-mes"><span>{a.plantilla.nombre}<small className="texto-2">{a.plantilla.clase === "sueldo" ? "Por confirmar" : larga(a.fecha)}</small></span><b className="num"><Monto v={a.resta} /></b></div>)}</div>}
-      <button type="button" className="boton lleno toca entra" style={turno(3)} onClick={terminar}>Anotar mi primer gasto</button>
+      <div className="tarjeta vidrio alto entra" style={turno(3)}><h2 className="rotulo">Para terminar, cuando quieras</h2><Renglon nombre="Deudas" pie="Lo que debes fuera de tus tarjetas" alTocar={() => terminar("deudas")} /></div>
+      <button type="button" className="boton lleno toca entra" style={turno(4)} onClick={() => terminar("anotar")}>Anotar mi primer gasto</button>
     </>
   );
 }

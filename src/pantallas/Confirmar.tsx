@@ -9,16 +9,16 @@ import { larga } from "../logica/fechas.ts";
 import { extraAlInicio } from "../logica/libro.ts";
 import { volver } from "../navegacion/ruta.ts";
 import { CampoFecha, CampoMonto, Elegir } from "../piezas/campos.tsx";
-import { Cabecera, Segun, Vacio, turno, useTemblor } from "../piezas/comunes.tsx";
+import { Cabecera, Monto, Segun, Vacio, turno, useTemblor } from "../piezas/comunes.tsx";
 import { Hoja, usePregunta } from "../piezas/Hoja.tsx";
 import { usePrimerDia } from "../piezas/PrimerDia.tsx";
 import { nombrePendiente } from "./Inicio.tsx";
 
 const nada = () => {};
 export function Confirmar({ id }: { id: string }) {
-  const { libro: l, hoy } = useEstado(), r = useResumen(), vivo = r.pendientes.find(x => x.id === id), [p] = useState(vivo), { guardar, pregunta } = usePrimerDia(), { el, temblar } = useTemblor();
+  const { libro: l, hoy, oculto } = useEstado(), r = useResumen(), vivo = r.pendientes.find(x => x.id === id), [p] = useState(vivo), { guardar, pregunta } = usePrimerDia(), { el, temblar } = useTemblor();
   const sueldo = p?.plantilla.clase === "sueldo", lista = formas(l).filter(f => !sueldo || (!f.debito && l.cuentas[f.cuenta]!.tipo !== "credito"));
-  const [monto, setMonto] = useState(p ? aTexto(p.resta) : ""), [cod] = useState(codigo), [fecha, setFecha] = useState(hoy), [listo, setListo] = useState(false), partes = usePregunta();
+  const [monto, setMonto] = useState(p ? aTexto(p.resta) : ""), [escrito, setEscrito] = useState(false), [cod] = useState(codigo), [fecha, setFecha] = useState(hoy), [listo, setListo] = useState(false), partes = usePregunta();
   const [ultima] = useState(() => { const u = p && ultimaForma(l, p.plantilla.id); return u ? buscarForma(lista, u.cuenta + (u.debito ? "+debito" : ""))?.id ?? "" : ""; }), [forma, setForma] = useState(ultima);
   if (!p || (!vivo && !listo)) return <><Cabecera titulo="Avisos" /><div className="rueda"><div className="tarjeta vidrio entra"><Vacio titulo="Ya está resuelto" texto="No queda nada por confirmar aquí." /></div></div></>;
   const f = lista.find(x => x.id === forma), nombre = nombrePendiente(p, hoy);
@@ -26,7 +26,7 @@ export function Confirmar({ id }: { id: string }) {
   function anotar(cierra: boolean) {
     partes.ocultar();
     guardar({ id: cod, clase: sueldo ? "ingreso" : "gasto", fecha, creado: almacen.ahora(), monto: aCentavos(monto), cuenta: f!.cuenta, debito: f!.debito, categoria: p!.plantilla.categoria, extra: sueldo && extraAlInicio(p!.plantilla.categoria), plantilla: p!.plantilla.id, mes: p!.mes, cierra },
-      { alMal: temblar, alGuardar: () => { setListo(true); volver(); }, texto: `${sueldo ? "Recibido" : "Pagado"}: ${nombre}, ${formatear(aCentavos(monto))}` });
+      { alMal: temblar, alGuardar: () => { setListo(true); volver(); }, texto: `${sueldo ? "Recibido" : "Pagado"}: ${nombre}${oculto ? "" : ", " + formatear(aCentavos(monto))}` });
   }
   function alGuardar() {
     if (listo) return;
@@ -46,7 +46,7 @@ export function Confirmar({ id }: { id: string }) {
         <Segun filas={5}>
           <section className="tarjeta vidrio alto entra" style={turno(0)}>
             <h2 className="nombre">{nombre}</h2><p className="texto-2">{sueldo ? "Llega" : "Se paga"} el {larga(p.fecha)}</p>
-            <CampoMonto nombre={sueldo ? "Recibiste" : "Pagaste"} valor={monto} alCambiar={setMonto} />
+            <CampoMonto nombre={sueldo ? "Recibiste" : "Pagaste"} valor={oculto && !escrito ? "" : monto} alCambiar={v => { setEscrito(true); setMonto(v); }} {...(oculto && !escrito && { ayuda: "El monto de siempre" })} />
             <CampoFecha nombre="Fecha" valor={fecha} alCambiar={setFecha} min={f ? primerDia(l, { cuenta: f.cuenta }) : ""} max={hoy} />
           </section>
           <section className="tarjeta vidrio alto entra" style={turno(1)} ref={el}>
@@ -58,8 +58,8 @@ export function Confirmar({ id }: { id: string }) {
         <div className="muelle vidrio"><button className="boton lleno toca" onClick={alGuardar}>{sueldo ? "Ya lo recibí" : "Ya lo pagué"}</button></div>
       </div>
       <Hoja abierta={partes.abierta} titulo="¿Eso era todo?" alCerrar={partes.cerrar} alSalir={nada}>
-        <h2 className="nombre">¿Eso era todo?</h2><p className="texto-2">Pagaste {formatear(aCentavos(monto))} de {formatear(p.resta)}.</p>
-        <div className="acciones una"><button className="boton claro toca" onClick={() => anotar(true)}>Sí, era todo</button><button className="boton claro toca" onClick={() => anotar(false)}>No, faltan {formatear(p.resta - aCentavos(monto))}</button></div>
+        <h2 className="nombre">¿Eso era todo?</h2><p className="texto-2">Pagaste {formatear(aCentavos(monto))} de <Monto v={p.resta} />.</p>
+        <div className="acciones una"><button className="boton claro toca" onClick={() => anotar(true)}>Sí, era todo</button><button className="boton claro toca" onClick={() => anotar(false)}>No, faltan <Monto v={p.resta - aCentavos(monto)} /></button></div>
       </Hoja>
       {pregunta}
     </>

@@ -1,6 +1,6 @@
 /* A dónde vas y cómo vuelves. Usa el historial del navegador para que el gesto o botón
    "atrás" de Android y el deslizar desde el borde del iPhone regresen y no cierren la app */
-export type Pantalla = "inicio" | "mes" | "anotar" | "editar" | "cuadrar" | "cuenta" | "pagar" | "confirmar" | "movimientos" | "perfil" | "ajustes" | "cuentas" | "ficha-cuenta" | "fijos" | "ficha-fijo" | "categorias" | "ficha-categoria";
+export type Pantalla = "inicio" | "mes" | "anotar" | "editar" | "cuadrar" | "cuenta" | "pagar" | "confirmar" | "movimientos" | "perfil" | "ajustes" | "cuentas" | "ficha-cuenta" | "fijos" | "ficha-fijo" | "categorias" | "ficha-categoria" | "deudas" | "deuda" | "ficha-deuda" | "abonar" | "amigos" | "amigo" | "cobrar";
 /* pregunta: una hoja que abre la propia pantalla, como "¿Esto fue después?". Está en el camino para que "atrás" solo la cierre */
 export type Hoja = "movimiento" | "pruebas" | "pregunta";
 export type Ruta = { pantalla: Pantalla; id?: string; hoja?: Hoja; hojaId?: string };
@@ -9,7 +9,7 @@ type Entrada = { finarch: 1; ruta: Ruta; d: number; antes: Ruta | null };
 type Oyente = (ruta: Ruta, animar: boolean) => void;
 
 const INICIO: Ruta = { pantalla: "inicio" }, PRIMERA: Entrada = { finarch: 1, ruta: INICIO, d: 0, antes: null };
-const NOMBRE: Partial<Record<Pantalla, string>> = { inicio: "Inicio", perfil: "Perfil", cuentas: "Cuentas", fijos: "Fijos", categorias: "Categorías", cuenta: "Cuenta", movimientos: "Lista", cuadrar: "Cuadrar" };
+const NOMBRE: Partial<Record<Pantalla, string>> = { inicio: "Inicio", perfil: "Perfil", cuentas: "Cuentas", fijos: "Fijos", categorias: "Categorías", cuenta: "Cuenta", movimientos: "Lista", cuadrar: "Cuadrar", deudas: "Deudas", deuda: "Deuda", amigos: "Te deben", amigo: "Amigo" };
 let actual = PRIMERA;
 let oyente: Oyente = () => {};
 let volviendo: ReturnType<typeof setTimeout> | undefined;

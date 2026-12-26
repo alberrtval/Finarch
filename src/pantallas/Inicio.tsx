@@ -52,6 +52,9 @@ export function Inicio() {
             <button className="fila mes toca" onClick={() => ir({ pantalla: "mes" })}>
               <span className="rotulo">Llevas gastado</span><span className="texto-2 de"><b className="num"><Monto v={r.mes.gastos} /></b> ›</span>
             </button>
+            {/* "Aparte" (1.14): no cambia el total neto */}
+            {r.debes > 0 && <button className="fila toca cambia" onClick={() => ir({ pantalla: "deudas" })}><span className="rotulo">Aparte: debes</span><span className="texto-2 de"><b className="num"><Monto v={r.debes} /></b> ›</span></button>}
+            {r.teDeben > 0 && <button className="fila toca cambia" onClick={() => ir({ pantalla: "amigos" })}><span className="rotulo">Te deben</span><span className="texto-2 de"><b className="num"><Monto v={r.teDeben} /></b> ›</span></button>}
             <button className="fila toca" onClick={() => ir({ pantalla: "movimientos" })}><span className="rotulo">Movimientos</span><span className="texto-2">Ver todos ›</span></button>
           </div>
         </Segun>

@@ -3,7 +3,7 @@ import { ponerModo, ponerVidrio } from "../navegacion/ajustes.ts";
 import type { Modo } from "../navegacion/ajustes.ts";
 import { fundir } from "../navegacion/viaje.ts";
 import { ir } from "../navegacion/ruta.ts";
-import { cuentasDe, plantillasDe, tuyas } from "../logica/libro.ts";
+import { amigosDe, cuentasDe, deudasDe, plantillasDe, tuyas } from "../logica/libro.ts";
 import { Renglon } from "../piezas/campos.tsx";
 import { Cabecera, Opciones, Segun, turno } from "../piezas/comunes.tsx";
 
@@ -18,6 +18,8 @@ export function Perfil() {
         <div className="tarjeta vidrio alto entra" style={turno(0)}>
           <Renglon nombre="Cuentas y tarjetas" pie={cuantas(cuentasDe(l).length, "guardada", "guardadas")} alTocar={() => ir({ pantalla: "cuentas" })} />
           <Renglon nombre="Sueldo y gastos fijos" pie={cuantas(plantillasDe(l).length, "guardado", "guardados")} alTocar={() => ir({ pantalla: "fijos" })} />
+          <Renglon nombre="Deudas" pie={cuantas(deudasDe(l).length, "guardada", "guardadas")} alTocar={() => ir({ pantalla: "deudas" })} />
+          <Renglon nombre="Te deben" pie={cuantas(amigosDe(l).length, "amigo", "amigos")} alTocar={() => ir({ pantalla: "amigos" })} />
           <Renglon nombre="Categorías" pie={cuantas(tuyas(l, "gasto").length, "de gasto", "de gasto")} alTocar={() => ir({ pantalla: "categorias" })} />
           <Renglon nombre="Ajustes" pie="Modo oscuro y vidrio" alTocar={() => ir({ pantalla: "ajustes" })} />
         </div>

@@ -3,12 +3,12 @@ import { useId } from "react";
 import type { ReactNode } from "react";
 import { limpiarMonto } from "../logica/dinero.ts";
 
-export function Campo({ nombre, valor, alCambiar, ayuda, ejemplo, largo = 40 }: { nombre: string; valor: string; alCambiar: (v: string) => void; ayuda?: string; ejemplo?: string; largo?: number }) {
+export function Campo({ nombre, valor, alCambiar, ayuda, ejemplo, largo = 40, alSalir }: { nombre: string; valor: string; alCambiar: (v: string) => void; alSalir?: () => void; ayuda?: string; ejemplo?: string; largo?: number }) {
   const id = useId();
   return (
     <div className="campo">
       <label className="rotulo" htmlFor={id}>{nombre}</label>
-      <input id={id} type="text" value={valor} maxLength={largo} placeholder={ejemplo} autoComplete="off" enterKeyHint="done" onChange={e => alCambiar(e.target.value)} onKeyDown={soltar} />
+      <input id={id} type="text" value={valor} maxLength={largo} placeholder={ejemplo} autoComplete="off" enterKeyHint="done" onChange={e => alCambiar(e.target.value)} onKeyDown={soltar} onBlur={alSalir} />
       {ayuda && <small className="texto-2">{ayuda}</small>}
     </div>
   );
