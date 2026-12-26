@@ -1,0 +1,6 @@
+// Cómo se publica la app en Cloudflare (paso 4 del plan). Aquí no va ninguna clave ni número de cuenta
+{
+  "name": "finarch",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./dist", "not_found_handling": "single-page-application" }
+}

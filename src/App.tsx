@@ -1,27 +1,39 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { memo, useLayoutEffect, useRef, useState } from "react";
 import type { CSSProperties, MouseEvent } from "react";
 import { flushSync } from "react-dom";
-import { Medida, almacen, useEstado } from "./estado.ts";
+import { Medida, PRUEBAS, almacen, useEstado } from "./estado.ts";
 import type { Medidas } from "./estado.ts";
+import { Cabecera, Segun } from "./piezas/comunes.tsx";
+import type { Estado } from "./logica/almacen.ts";
 import { Anillo } from "./piezas/Anillo.tsx";
 import { Avisos } from "./piezas/Avisos.tsx";
 import { cerrarHoja, iniciarRuta, ir } from "./navegacion/ruta.ts";
 import type { Ruta } from "./navegacion/ruta.ts";
 import { tiempo } from "./navegacion/movimiento.ts";
-import { viajar } from "./navegacion/viaje.ts";
-import { cuentaDe, deuda } from "./logica/finanzas.ts";
+import { alMedir, viajar } from "./navegacion/viaje.ts";
+import { apagarVidrioSolo, vigilaVidrio } from "./navegacion/ajustes.ts";
+import { crearVigia } from "./logica/fluidez.ts";
+import { perfilDe } from "./logica/libro.ts";
 import { Anotar } from "./pantallas/Anotar.tsx";
+import { Cuadrar } from "./pantallas/Cuadrar.tsx";
 import { Cuenta } from "./pantallas/Cuenta.tsx";
-import { HojaPago } from "./pantallas/HojaPago.tsx";
+import { Confirmar } from "./pantallas/Confirmar.tsx";
+import { HojaMovimiento } from "./pantallas/HojaMovimiento.tsx";
 import { HojaPruebas } from "./pantallas/HojaPruebas.tsx";
 import { Inicio } from "./pantallas/Inicio.tsx";
+import { Categorias, Cuentas, Fijos, PantallaCategoria, PantallaCuenta, PantallaFijo } from "./pantallas/Listas.tsx";
 import { Mes } from "./pantallas/Mes.tsx";
+import { Movimientos } from "./pantallas/Movimientos.tsx";
+import { Pagar } from "./pantallas/Pagar.tsx";
+import { Ajustes, Perfil } from "./pantallas/Perfil.tsx";
+import { PrimerUso } from "./pantallas/PrimerUso.tsx";
 
 type Capa = { n: number; ruta: Ruta; sale: boolean };
 const DOBLE_TOQUE = 350;
 /* Cada hoja quita solo su propia marca: puede que otra ya esté abriendo */
 const quitarMarca = (h: string) => () => { const d = document.documentElement.dataset; if (d.hoja === h) delete d.hoja; };
-const pagoFuera = quitarMarca("pagar"), pruebasFuera = quitarMarca("pruebas");
+const movimientoFuera = quitarMarca("movimiento"), pruebasFuera = quitarMarca("pruebas");
+const abrirCuenta = (id: string) => ir({ pantalla: "cuenta", id });
 const limitar = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 
 /* El tamaño del anillo sale del tamaño de la pantalla: sirve igual en un celular chico que en uno grande */
@@ -33,12 +45,12 @@ function medir(ancho: number, alto: number): Medidas & { y: number } {
 export function App() {
   const marco = useRef<HTMLDivElement>(null), anillo = useRef<HTMLDivElement>(null), cambio = useRef(-1e4);
   const [capas, setCapas] = useState<Capa[]>([]);
-  const [pedida, setHoja] = useState<Ruta["hoja"]>();
+  const [hoja, setHoja] = useState<Ruta["hoja"]>(), [hojaId, setHojaId] = useState("");
   const [m, setM] = useState(() => medir(innerWidth, innerHeight));
-  const { datos, carga } = useEstado();
-  /* Si vuelves a una hoja de pago cuando ya no hay deuda, no se abre */
-  const hoja = pedida === "pagar" && !deuda(datos) ? undefined : pedida;
+  const { libro, carga } = useEstado(), primera = carga === "lista" && !perfilDe(libro).listo;
   const actual = capas[capas.length - 1]?.ruta ?? { pantalla: "inicio" as const };
+  /* Una hoja solo cuenta como abierta si hay algo que mostrar: un movimiento borrado ya no tiene hoja */
+  const mov = libro.movimientos[hojaId], tapa = hoja === "pregunta" || (hoja === "movimiento" && (!mov || !!mov.borrado)) ? undefined : hoja;
 
   useLayoutEffect(() => {
     const el = marco.current!, tomar = () => {
@@ -56,7 +68,7 @@ export function App() {
     const quitar = new Set<ReturnType<typeof setTimeout>>();
     const { ruta, parar } = iniciarRuta((r, animar) => {
       cambio.current = performance.now();
-      if (r.pantalla === antes.pantalla && r.id === antes.id) { antes = r; setHoja(r.hoja); return; }
+      if (r.pantalla === antes.pantalla && r.id === antes.id) { antes = r; setHoja(r.hoja); if (r.hojaId) setHojaId(r.hojaId); return; }
       antes = r;
       const mio = ++n;
       viajar(dejar => {
@@ -80,12 +92,23 @@ export function App() {
     return () => clearTimeout(id);
   }, [carga]);
 
+  /* El vidrio se apaga solo si varios viajes van lentos, avisa una vez y no vuelve a opinar. Tu elección en Ajustes siempre manda */
+  useLayoutEffect(() => {
+    const vigia = crearVigia(() => {
+      if (!vigilaVidrio()) return;
+      apagarVidrioSolo();
+      almacen.avisarLuego("Apagué el efecto de vidrio para que vaya más fluido. Lo enciendes en Perfil, Ajustes", 7000);
+    });
+    alMedir(c => { if (vigilaVidrio()) vigia.viaje(c); });
+    return () => alMedir(null);
+  }, []);
+
   /* Debajo de una hoja abierta, el vidrio se apaga: solo la hoja desenfoca */
-  useLayoutEffect(() => { if (hoja) document.documentElement.dataset.hoja = hoja; }, [hoja]);
+  useLayoutEffect(() => { if (tapa) document.documentElement.dataset.hoja = tapa; }, [tapa]);
 
   /* Un doble toque no debe caer en lo que acaba de aparecer debajo del dedo. Las teclas y la cabecera sí responden al instante */
   const filtrar = (e: MouseEvent) => {
-    if (e.detail > 0 && performance.now() - cambio.current < DOBLE_TOQUE && !(e.target as Element).closest(".teclas, .opciones, .cabecera")) { e.stopPropagation(); e.preventDefault(); }
+    if (e.detail > 0 && performance.now() - cambio.current < DOBLE_TOQUE && !(e.target as Element).closest(".teclas, .opciones, .cabecera, .aviso")) { e.stopPropagation(); e.preventDefault(); }
   };
 
   const estilo = { "--s": m.anillo + "px", "--x": Math.round((m.ancho - m.anillo) / 2) + "px", "--y": m.y + "px", "--k": 36 / m.anillo } as CSSProperties;
@@ -95,25 +118,43 @@ export function App() {
         <i className="cielo" aria-hidden="true" />
         <div className="app">
           {capas.map(c => (
-            <main key={c.n} className={`vista v-${c.ruta.pantalla}${c.sale ? " sale" : ""}`} inert={c.sale || !!hoja} tabIndex={-1}>
-              <Contenido ruta={c.ruta} />
+            <main key={c.n} className={`vista v-${c.ruta.pantalla === "editar" ? "anotar" : c.ruta.pantalla}${c.sale ? " sale" : ""}`} inert={c.sale || !!tapa} tabIndex={-1}>
+              {primera ? <PrimerUso /> : <Contenido ruta={c.ruta} carga={carga} />}
             </main>
           ))}
-          <Anillo ref={anillo} datos={datos} carga={carga} sello={actual.pantalla !== "inicio"} espera={actual.pantalla === "anotar"}
-            quieto={!!hoja} alAbrir={id => ir({ pantalla: "cuenta", id })} />
+          {!primera && <Anillo ref={anillo} carga={carga} sello={actual.pantalla !== "inicio"} espera={actual.pantalla === "anotar" || actual.pantalla === "editar"}
+            quieto={!!tapa} alAbrir={abrirCuenta} />}
         </div>
-        <HojaPago abierta={hoja === "pagar"} alCerrar={cerrarHoja} alSalir={pagoFuera} />
-        <HojaPruebas abierta={hoja === "pruebas"} alCerrar={cerrarHoja} alSalir={pruebasFuera} />
+        <HojaMovimiento id={hojaId} abierta={hoja === "movimiento"} alCerrar={cerrarHoja} alSalir={movimientoFuera} />
+        {PRUEBAS && <HojaPruebas abierta={hoja === "pruebas"} alCerrar={cerrarHoja} alSalir={pruebasFuera} />}
         <Avisos />
       </div>
     </Medida>
   );
 }
 
-function Contenido({ ruta }: { ruta: Ruta }) {
-  const id = ruta.id ?? "";
-  if (ruta.pantalla === "mes") return <Mes />;
-  if (ruta.pantalla === "anotar") return <Anotar />;
-  if (ruta.pantalla === "cuenta" && cuentaDe(almacen.estado().datos, id)) return <Cuenta id={id} />;
+/* memo: la pantalla que se va no se vuelve a calcular justo cuando nace la nueva */
+const Contenido = memo(function Contenido({ ruta, carga }: { ruta: Ruta; carga: Estado["carga"] }) {
+  /* Al recargar dentro de una pantalla, primero se lee lo guardado: así ningún formulario nace vacío */
+  if (carga !== "lista" && ruta.pantalla !== "inicio") return <><Cabecera titulo="" /><div className="rueda"><Segun filas={5}>{null}</Segun></div></>;
+  const id = ruta.id ?? "", c = almacen.estado().libro.cuentas[id];
+  switch (ruta.pantalla) {
+    case "mes": return <Mes />;
+    case "anotar": return <Anotar {...(id && { cuadre: id })} />;
+    case "editar": { const m = almacen.estado().libro.movimientos[id]; if (m && !m.borrado && m.clase !== "ajuste") return <Anotar edita={m} />; break; }
+    case "cuadrar": return <Cuadrar {...(c && { id })} />;
+    case "movimientos": return <Movimientos />;
+    case "perfil": return <Perfil />;
+    case "ajustes": return <Ajustes />;
+    case "cuentas": return <Cuentas />;
+    case "ficha-cuenta": return <PantallaCuenta id={id} />;
+    case "fijos": return <Fijos />;
+    case "ficha-fijo": return <PantallaFijo id={id} />;
+    case "categorias": return <Categorias />;
+    case "ficha-categoria": return <PantallaCategoria id={id} />;
+    case "confirmar": return <Confirmar id={id} />;
+    case "pagar": if (c) return <Pagar id={id} />; break;
+    case "cuenta": if (c) return <Cuenta id={id} />; break;
+  }
   return <Inicio />;
-}
+});

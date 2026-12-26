@@ -2,6 +2,14 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { curva, curvaSale, tiempo } from "../navegacion/movimiento.ts";
+import { abrirPregunta, cerrarPregunta, oirPregunta } from "../navegacion/ruta.ts";
+
+/* Una hoja que abre la pantalla para preguntar algo. "Atrás" la cierra y no te saca de donde estabas */
+export function usePregunta() {
+  const [abierta, setAbierta] = useState(false);
+  useEffect(() => oirPregunta(sigue => { if (!sigue) setAbierta(false); }), []);
+  return { abierta, abrir() { setAbierta(true); abrirPregunta(); }, cerrar() { setAbierta(false); cerrarPregunta(); }, ocultar() { setAbierta(false); } };
+}
 
 type Fase = "cerrada" | "entra" | "abierta" | "sale";
 

@@ -1,11 +1,11 @@
 /* Piezas pequeñas que comparten todas las pantallas */
-import { useEffect, useLayoutEffect, useRef } from "react";
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
 import { almacen, useEstado } from "../estado.ts";
 import { OCULTO, formatear } from "../logica/dinero.ts";
 import type { Centavos } from "../logica/dinero.ts";
 import { animar, tiempo } from "../navegacion/movimiento.ts";
-import { irAInicio } from "../navegacion/ruta.ts";
+import { nombreAnterior, volver } from "../navegacion/ruta.ts";
 import { SinEnviar } from "./SinEnviar.tsx";
 
 /* Un bloque que entra: sube un poco y aparece. "i" es su turno en la fila */
@@ -48,22 +48,26 @@ export function Marca({ de }: { de: "sube" | "baja" | "deuda" }) {
 }
 
 export function Cabecera({ titulo }: { titulo: string }) {
+  const [atras] = useState(nombreAnterior); // no cambia mientras la pantalla se va
   return (
     <header className="cabecera">
-      <button className="a-inicio toca" onClick={irAInicio} aria-label="Volver a inicio"><span>Inicio</span></button>
+      <button className="a-inicio toca" onClick={volver} aria-label={"Volver a " + atras.toLowerCase()}><span>{atras}</span></button>
       <span className="cabecera-fin"><SinEnviar corto /><h1 className="rotulo">{titulo}</h1></span>
     </header>
   );
 }
 
-/* Opciones unidas. La marca de "elegido" se desliza de una opción a otra */
-export function Opciones<T extends string>({ nombre, lista, valor, alElegir }: { nombre: string; lista: { id: T; nombre: string }[]; valor: T; alElegir: (id: T) => void }) {
+/* Opciones unidas. La marca de "elegido" se desliza de una opción a otra. Si no caben, la fila se desliza con el dedo.
+   "aparte" abre un grupo nuevo, como "Del banco" */
+export function Opciones<T extends string>({ nombre, lista, valor, alElegir }: { nombre: string; lista: { id: T; nombre: string; aparte?: string }[]; valor: T; alElegir: (id: T) => void }) {
   const caja = useRef<HTMLDivElement>(null), marca = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
     const poner = (quieto: boolean) => {
       const b = caja.current?.querySelector<HTMLElement>('[aria-pressed="true"]'), m = marca.current;
       if (!b || !m) return;
       if (quieto) m.style.transition = "none";
+      /* Lo elegido siempre a la vista, aunque la fila no quepa */
+      const c = caja.current!; if (b.offsetLeft < c.scrollLeft || b.offsetLeft + b.offsetWidth > c.scrollLeft + c.clientWidth) c.scrollLeft = b.offsetLeft - (c.clientWidth - b.offsetWidth) / 2;
       m.style.transform = `translateX(${b.offsetLeft}px) scaleX(${b.offsetWidth / 100})`;
       if (quieto) { void m.offsetWidth; m.style.transition = ""; }
     };
@@ -75,10 +79,10 @@ export function Opciones<T extends string>({ nombre, lista, valor, alElegir }: {
   }, [valor, lista]);
   return (
     <div className="grupo">
-      <span className="rotulo">{nombre}</span>
-      <div className="opciones" ref={caja} role="group" aria-label={nombre}>
+      {nombre && <span className="rotulo">{nombre}</span>}
+      <div className={`opciones${lista.length > 4 ? " larga" : ""}`} ref={caja} role="group" aria-label={nombre || "Opciones"}>
         <i className="opciones-marca" ref={marca} aria-hidden="true" />
-        {lista.map(x => <button key={x.id} aria-pressed={x.id === valor} onClick={() => alElegir(x.id)}>{x.nombre}</button>)}
+        {lista.map(x => <Fragment key={x.id}>{x.aparte && <span className="aparte-opcion">{x.aparte}</span>}<button type="button" aria-pressed={x.id === valor} onClick={() => alElegir(x.id)}>{x.nombre}</button></Fragment>)}
       </div>
     </div>
   );
@@ -97,7 +101,7 @@ export function Segun({ filas, children }: { filas: number; children: ReactNode 
       <svg className="dibujo tiembla" viewBox="0 0 64 64" aria-hidden="true"><circle className="traza" pathLength={1} cx="32" cy="32" r="26" /><path className="traza t2" pathLength={1} d="M32 18v17" /><path className="traza t2" pathLength={1} d="M32 45v.01" /></svg>
       <h2 className="nombre">No se pudo cargar</h2>
       <p className="texto-2">Lo que anotaste sigue guardado.</p>
-      <button className="boton claro toca" onClick={almacen.reintentar}>Reintentar</button>
+      <button className="boton claro toca" onClick={() => void almacen.cargar()}>Reintentar</button>
     </div>
   );
   return <>{children}</>;

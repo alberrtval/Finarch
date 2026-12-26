@@ -4,8 +4,22 @@
    Mientras dura, data-viaje apaga el vidrio. */
 import { curva, reducido, tiempo } from "./movimiento.ts";
 
-const raiz = document.documentElement;
-let turno = 0, vuelo: Animation | null = null;
+const raiz = document.documentElement, COLA = 200;
+let turno = 0, vuelo: Animation | null = null, medir: ((cuadros: number[]) => void) | null = null;
+/* Quien quiera saber si los viajes van lentos (App.tsx, para el vidrio) */
+export const alMedir = (f: typeof medir) => { medir = f; };
+
+/* Anota cuánto tarda cada cuadro durante el viaje y un momento después, cuando el vidrio vuelve */
+function cronometrar(ms: number, mio: number) {
+  const f = medir, cuadros: number[] = [], t0 = performance.now(); let antes = t0, visible = !document.hidden;
+  if (!f) return;
+  const tic = () => {
+    const t = performance.now(); cuadros.push(t - antes); antes = t; visible &&= !document.hidden;
+    if (mio !== turno) return; // otro viaje lo interrumpió
+    if (t - t0 < ms) requestAnimationFrame(tic); else if (visible) f(cuadros);
+  };
+  requestAnimationFrame(tic);
+}
 
 /* cambiar(true): deja un momento la pantalla anterior para que se desvanezca */
 export function viajar(cambiar: (dejarAnterior: boolean) => void, anillo: () => HTMLElement | null, animado: boolean) {
@@ -19,6 +33,7 @@ export function viajar(cambiar: (dejarAnterior: boolean) => void, anillo: () => 
   cambiar(true);
   vuelo = el.animate([{ transform: desde }, { transform: getComputedStyle(el).transform }], { duration: tiempo("viaje"), easing: curva() });
   vuelo.finished.then(llegar, () => {});
+  cronometrar(tiempo("viaje") + COLA, mio);
 }
 
 /* Cambio de claro a oscuro: un fundido de toda la pantalla */

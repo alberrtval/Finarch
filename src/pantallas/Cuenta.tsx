@@ -1,16 +1,21 @@
-import { useEstado, useMedidas } from "../estado.ts";
-import { cuentaDe, esCredito, saldoDe } from "../logica/finanzas.ts";
-import { abrirHoja } from "../navegacion/ruta.ts";
-import { Cabecera, Contador, Marca, Monto, Segun, Vacio, turno } from "../piezas/comunes.tsx";
+import { useEstado, useMedidas, useResumen } from "../estado.ts";
+import { historial, porPagar } from "../logica/calculos.ts";
+import { tocadas } from "../logica/acciones.ts";
+import { esCredito } from "../logica/libro.ts";
+import { ir } from "../navegacion/ruta.ts";
+import { tonoDe } from "../piezas/Anillo.tsx";
+import { Cabecera, Contador, Marca, Segun, Vacio, turno } from "../piezas/comunes.tsx";
+import { ListaMovimientos } from "../piezas/ListaMovimientos.tsx";
 
-const TIPO = { cuenta: "Cuenta", efectivo: "En mano", credito: "Tarjeta de crédito" };
+export const TIPO = { corriente: "Cuenta corriente", ahorro: "Cuenta de ahorro", prepago: "Prepago", efectivo: "En mano", credito: "Tarjeta de crédito" };
 
 export function Cuenta({ id }: { id: string }) {
-  const { datos: d } = useEstado(), { ancho } = useMedidas(), c = cuentaDe(d, id)!, cr = esCredito(c), s = saldoDe(d, id), movs = d.movimientos[id] ?? [];
+  const { libro: l, hoy } = useEstado(), r = useResumen(), { ancho } = useMedidas(), c = l.cuentas[id]!, cr = esCredito(c), s = r.saldo[id] ?? 0, debe = cr && s < 0;
+  const movs = r.movs.filter(m => tocadas(m).includes(id)).reverse(), pagadas = new Set(cr ? porPagar(l, id, r.movs).filter(x => x.cubierto >= x.monto).map(x => x.id) : []);
   /* Línea fina con el saldo de los últimos días */
-  const h = [...(d.historial[id] ?? []), s], W = Math.max(200, Math.min(ancho, 560) - 40), H = 40, lo = Math.min(...h), hi = Math.max(...h);
+  const h = historial(l, id, hoy, r.movs).map(v => (cr ? -v : v)), W = Math.max(200, Math.min(ancho, 560) - 40), H = 40, lo = Math.min(...h), hi = Math.max(...h);
   const y = (v: number) => (hi === lo ? H / 2 : H - 2 - (v - lo) / (hi - lo) * (H - 4)).toFixed(1);
-  const linea = `M0 ${y(h[0]!)}` + h.slice(1).map((v, i) => `H${((i + 1) / (h.length - 1) * W).toFixed(1)}V${y(v)}`).join("");
+  const linea = h.length > 1 ? `M0 ${y(h[0]!)}` + h.slice(1).map((v, i) => `H${((i + 1) / (h.length - 1) * W).toFixed(1)}V${y(v)}`).join("") : "";
   return (
     <>
       <Cabecera titulo={TIPO[c.tipo]} />
@@ -18,26 +23,16 @@ export function Cuenta({ id }: { id: string }) {
         <Segun filas={6}>
           <section className="tarjeta vidrio alto entra" style={turno(0)}>
             <h2 className="nombre">{c.nombre}</h2>
-            <span className="rotulo">{!cr ? "Saldo" : s ? "Por pagar" : "Al día"}</span>
-            <div className="grande"><b className={`num${cr && s ? " es-deuda" : ""}`}><Contador v={s} /></b>{cr && s > 0 && <Marca de="deuda" />}</div>
+            <span className="rotulo">{!cr ? "Saldo" : debe ? "Por pagar" : s ? "A tu favor" : "Al día"}</span>
+            <div className="grande"><b className={`num${debe ? " es-deuda" : ""}`}><Contador v={cr ? Math.abs(s) : s} /></b>{debe && <Marca de="deuda" />}</div>
             {cr && !s && <p className="cambia">No debes nada en esta tarjeta.</p>}
-            {h.length > 1 && <svg className="historia" data-tono={c.tono} viewBox={`0 0 ${W} ${H}`} width={W} height={H} aria-hidden="true"><path className="traza" pathLength={1} d={linea} /></svg>}
-            {cr && s > 0 && <button className="boton lleno toca" onClick={() => abrirHoja("pagar")}>Ya pagué</button>}
+            {linea && <svg className="historia" data-tono={tonoDe(l, c)} viewBox={`0 0 ${W} ${H}`} width={W} height={H} aria-hidden="true"><path className="traza" pathLength={1} d={linea} /></svg>}
+            {debe && <button className="boton lleno toca" onClick={() => ir({ pantalla: "pagar", id })}>Pagar</button>}
+            {!c.cerrada && <button className="boton claro toca ancho" onClick={() => ir({ pantalla: "cuadrar", id })}>Cuadrar</button>}
           </section>
           <section className="tarjeta vidrio alto entra" style={turno(1)}>
-            {movs.length ? (
-              <>
-                <h2 className="rotulo">{cr ? "Compras y pagos" : "Movimientos"}</h2>
-                <ul className="lista">
-                  {movs.map((m, i) => (
-                    <li key={m.id} className={`entra${m.pagada ? " pagada" : ""}`} style={turno(i + 2)}>
-                      <span className="dia">{m.dia}</span><span>{m.nombre}{m.pagada && <i className="etiqueta cambia">Pagado</i>}</span>
-                      <b className={`num${m.valor > 0 ? " es-sube" : cr && !m.pagada ? " es-deuda" : ""}`}><Marca de={m.valor > 0 ? "sube" : cr && !m.pagada ? "deuda" : "baja"} /><Monto v={m.valor} signo /></b>
-                    </li>
-                  ))}
-                </ul>
-              </>
-            ) : <Vacio titulo="Todavía no hay movimientos" texto="Lo que anotes en esta cuenta sale aquí." />}
+            {movs.length ? <><h2 className="rotulo">{cr ? "Compras y pagos" : "Movimientos"}</h2><ListaMovimientos movs={movs} desde={id} pagadas={pagadas} /></>
+              : <Vacio titulo="Todavía no hay movimientos" texto="Lo que anotes en esta cuenta sale aquí." />}
           </section>
         </Segun>
       </div>

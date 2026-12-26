@@ -2,10 +2,10 @@
    Nunca se desmonta: viaja del centro de Inicio a la esquina de las demás pantallas y vuelve. */
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Ref } from "react";
-import { useEstado, useMedidas } from "../estado.ts";
+import { useEstado, useMedidas, useResumen } from "../estado.ts";
 import { OCULTO, formatear } from "../logica/dinero.ts";
-import { deuda, esCredito, propias, saldoDe, tarjetaDe, totalNeto } from "../logica/finanzas.ts";
-import type { Cuenta, Datos } from "../logica/finanzas.ts";
+import { activas, esCredito, propias, tarjetas } from "../logica/libro.ts";
+import type { Cuenta, Libro } from "../logica/libro.ts";
 import { animar, tiempo } from "../navegacion/movimiento.ts";
 import { Contador, Monto } from "./comunes.tsx";
 
@@ -24,27 +24,33 @@ function tramos(r: number, a: number, b: number, crece: number) {
   return d;
 }
 /* Cada arco mide según su saldo, con un mínimo para que se pueda tocar */
-function forma(d: Datos): Forma {
-  const f: Forma = {}, con = propias(d).filter(c => saldoDe(d, c.id) > 0), suma = con.reduce((s, c) => s + saldoDe(d, c.id), 0);
-  const total = 360 - HUECO * con.length;
-  let w = con.map(c => Math.max(MINIMO, saldoDe(d, c.id) / suma * total));
-  const sobra = w.reduce((x, y) => x + y, 0) - total, grande = w.reduce((x, y) => x + Math.max(0, y - MINIMO), 0);
-  if (sobra > 0 && grande > 0) w = w.map(x => x - sobra * Math.max(0, x - MINIMO) / grande);
+function forma(l: Libro, saldo: Record<string, number>): Forma {
+  const f: Forma = {}, de = (c: Cuenta) => saldo[c.id] ?? 0, con = propias(l).filter(c => de(c) > 0), suma = con.reduce((s, c) => s + de(c), 0);
+  const total = 360 - HUECO * con.length, minimo = Math.min(MINIMO, total / Math.max(1, con.length));
+  let w = con.map(c => Math.max(minimo, de(c) / suma * total));
+  const sobra = w.reduce((x, y) => x + y, 0) - total, grande = w.reduce((x, y) => x + Math.max(0, y - minimo), 0);
+  if (sobra > 0 && grande > 0) w = w.map(x => x - sobra * Math.max(0, x - minimo) / grande);
   let a = HUECO / 2;
   con.forEach((c, i) => { f[c.id] = { a, b: a + w[i]! }; a += w[i]! + HUECO; });
-  const t = tarjetaDe(d), debe = deuda(d);
-  if (t && debe > 0) f[t.id] = { a: 2, b: 2 + (suma > 0 ? Math.max(30, Math.min(352, debe / suma * 360)) : 352) };
+  /* La deuda, por dentro: un tramo por tarjeta, uno detrás de otro */
+  const deben = tarjetas(l).filter(c => de(c) < 0), debe = -deben.reduce((s, c) => s + de(c), 0);
+  if (debe > 0) {
+    const arco = suma > 0 ? Math.max(30 * deben.length, Math.min(352, debe / suma * 360)) : 352, cada = Math.min(arco, 352) - HUECO * (deben.length - 1);
+    a = 2; for (const c of deben) { const ancho = Math.max(cada / deben.length / 2, -de(c) / debe * cada); f[c.id] = { a, b: Math.min(358, a + ancho) }; a += ancho + HUECO; }
+  }
   return f;
 }
+/* Tres tonos que se repiten en orden si tienes más cuentas */
+export const tonoDe = (l: Libro, c: Cuenta) => (esCredito(c) ? "deuda" : String(Math.max(0, propias(l).findIndex(x => x.id === c.id)) % 3 + 1));
 
-type Props = { ref: Ref<HTMLDivElement>; datos: Datos; carga: "lista" | "cargando" | "error"; sello: boolean; espera: boolean; quieto: boolean; alAbrir: (id: string) => void };
+type Props = { ref: Ref<HTMLDivElement>; carga: "lista" | "cargando" | "error"; sello: boolean; espera: boolean; quieto: boolean; alAbrir: (id: string) => void };
 
-export function Anillo({ ref, datos, carga, sello, espera, quieto, alAbrir }: Props) {
-  const { oculto } = useEstado(), { anillo: S } = useMedidas();
+export function Anillo({ ref, carga, sello, espera, quieto, alAbrir }: Props) {
+  const { oculto, libro } = useEstado(), { saldo, total } = useResumen(), { anillo: S } = useMedidas(), cuentas = activas(libro);
   const [elegida, setElegida] = useState<string | null>(null), [ultima, setUltima] = useState<Cuenta | null>(null);
   const svg = useRef<SVGSVGElement>(null), regla = useRef<HTMLSpanElement>(null), actual = useRef<Forma>({}), habiaSello = useRef(false);
-  const meta = useMemo(() => (carga === "lista" ? forma(datos) : {}), [datos, carga]);
-  const sel = !sello && elegida && meta[elegida] ? datos.cuentas.find(c => c.id === elegida) ?? null : null;
+  const meta = useMemo(() => (carga === "lista" ? forma(libro, saldo) : {}), [libro, saldo, carga]);
+  const sel = !sello && elegida && meta[elegida] ? cuentas.find(c => c.id === elegida) ?? null : null;
   if (sel && sel !== ultima) setUltima(sel); // conserva el nombre mientras se desvanece
   if (sello && elegida) setElegida(null);
 
@@ -62,7 +68,7 @@ export function Anillo({ ref, datos, carga, sello, espera, quieto, alAbrir }: Pr
 
   /* Los arcos crecen o se encogen hasta su nueva medida. Si vienes de otra pantalla, esperan a que el anillo aterrice */
   useLayoutEffect(() => {
-    if (espera) { habiaSello.current = sello; return; }
+    if (espera) { habiaSello.current = sello; if (!Object.keys(actual.current).length) { actual.current = meta; pintar(meta); } return; }
     const de = actual.current, ids = [...new Set([...Object.keys(de), ...Object.keys(meta)])];
     const igual = ids.every(id => de[id] && meta[id] && Math.abs(de[id].a - meta[id].a) < 0.01 && Math.abs(de[id].b - meta[id].b) < 0.01);
     const retraso = habiaSello.current && !sello ? ATERRIZA : 0;
@@ -91,7 +97,7 @@ export function Anillo({ ref, datos, carga, sello, espera, quieto, alAbrir }: Pr
     poner(); document.fonts?.ready.then(poner, () => {});
   }, [S]);
 
-  const cual = sel ?? ultima, credito = !!cual && esCredito(cual), vSel = cual ? (credito ? -deuda(datos) : saldoDe(datos, cual.id)) : 0;
+  const cual = sel ?? ultima, vSel = cual ? saldo[cual.id] ?? 0 : 0, credito = !!cual && esCredito(cual) && vSel < 0;
   const nombreSel = useRef<HTMLSpanElement>(null);
   useLayoutEffect(() => { if (cual && nombreSel.current) ajustar(oculto ? OCULTO : formatear(vSel), nombreSel.current); }, [cual, vSel, oculto, ajustar]);
 
@@ -103,17 +109,17 @@ export function Anillo({ ref, datos, carga, sello, espera, quieto, alAbrir }: Pr
       <svg ref={svg} viewBox="0 0 200 200" role="group" aria-label="Tus cuentas">
         <circle className="pista" cx="100" cy="100" r="79" />
         <circle className="pista pulso" cx="100" cy="100" r="91" />
-        {datos.cuentas.map(c => (
-          <g key={c.id} data-id={c.id} data-tono={c.tono} className={sel && sel.id !== c.id ? "tenue" : ""}>
+        {cuentas.map(c => (
+          <g key={c.id} data-id={c.id} data-tono={tonoDe(libro, c)} className={sel && sel.id !== c.id ? "tenue" : ""}>
             <path className="filo" /><path className="relleno" />
-            <path className="toque" role="button" tabIndex={0} aria-label={`${c.nombre}: ${oculto ? "monto oculto" : formatear(esCredito(c) ? -saldoDe(datos, c.id) : saldoDe(datos, c.id))}`}
+            <path className="toque" role="button" tabIndex={0} aria-label={`${c.nombre}: ${oculto ? "monto oculto" : formatear(saldo[c.id] ?? 0)}`}
               onClick={() => tocar(c.id)} onKeyDown={e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); tocar(c.id); } }} />
           </g>
         ))}
       </svg>
       <button className="centro-anillo" onClick={() => setElegida(null)}>
-        <span className="cara cara-total" aria-hidden={!!sel}><span className="rotulo">Total neto</span><b className="num cifras">{carga === "lista" ? <Contador v={totalNeto(datos)} espera={espera} retraso={ATERRIZA} alCambiar={ajustar} /> : <span className="monto" aria-hidden="true">···</span>}</b><span key={carga} className="sub monto">{carga === "lista" ? "El dinero que tienes hoy" : carga === "cargando" ? "Cargando" : "No se pudo cargar"}</span></span>
-        <span className="cara cara-cuenta" aria-hidden={!sel}><span key={cual?.id} className="rotulo monto">{cual?.corto}</span><b className={`num cifras${credito ? " es-deuda" : ""}`}><span ref={nombreSel}><Monto v={vSel} /></span></b></span>
+        <span className="cara cara-total" aria-hidden={!!sel}><span className="rotulo">Total neto</span><b className="num cifras">{carga === "lista" ? <Contador v={total} espera={espera} retraso={ATERRIZA} alCambiar={ajustar} /> : <span className="monto" aria-hidden="true">···</span>}</b><span key={carga} className="sub monto">{carga === "lista" ? "El dinero que tienes hoy" : carga === "cargando" ? "Cargando" : "No se pudo cargar"}</span></span>
+        <span className="cara cara-cuenta" aria-hidden={!sel}><span key={cual?.id} className="rotulo monto">{cual?.nombre}</span><b className={`num cifras${credito ? " es-deuda" : ""}`}><span ref={nombreSel}><Monto v={vSel} /></span></b></span>
       </button>
       <button className="abrir" inert={!sel} onClick={() => sel && alAbrir(sel.id)} aria-label={cual ? "Abrir " + cual.nombre : "Abrir"}><span>Abrir ›</span></button>
     </div>

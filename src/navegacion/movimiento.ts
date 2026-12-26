@@ -2,7 +2,13 @@
 const consulta = matchMedia("(prefers-reduced-motion: reduce)");
 export const reducido = () => consulta.matches;
 
-const leer = (v: string) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+/* Se leen una sola vez: no cambian entre claro y oscuro, y leerlos en pleno viaje obliga al navegador a recalcular todo */
+const leidos = new Map<string, string>();
+function leer(v: string): string {
+  let x = leidos.get(v);
+  if (x === undefined) { x = getComputedStyle(document.documentElement).getPropertyValue(v).trim(); if (x) leidos.set(v, x); }
+  return x;
+}
 export type Tiempo = "viaje" | "entrada" | "salida" | "hoja" | "cambio" | "toque" | "cuenta" | "dibujo";
 export function tiempo(t: Tiempo): number {
   if (reducido()) return 0;
