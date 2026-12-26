@@ -179,3 +179,7 @@ __pycache__/
 venv/
 .venv/
 *.egg-info/
+
+# Finarch: esto no se sube
+docs/
+vista-previa/anteriores/
