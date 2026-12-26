@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="es" data-modo="claro" data-vidrio="si">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Finarch</title>
+    <meta name="description" content="Tus finanzas personales" />
+    <meta name="theme-color" content="#F3F0F6" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Finarch" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="format-detection" content="telephone=no" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" href="/iconos/icono.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/iconos/icono-180.png" />
+    <script>
+      // Pone claro u oscuro antes de pintar, para que no haya un destello
+      try { var m = localStorage.getItem("finarch:modo"); if (m === "oscuro" || (m !== "claro" && matchMedia("(prefers-color-scheme: dark)").matches)) document.documentElement.dataset.modo = "oscuro"; } catch (e) {}
+    </script>
+  </head>
+  <body>
+    <div id="raiz"></div>
+    <noscript>Finarch necesita JavaScript.</noscript>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

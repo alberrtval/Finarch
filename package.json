@@ -1,0 +1,25 @@
+{
+  "name": "finarch",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "engines": { "node": ">=22.18" },
+  "scripts": {
+    "desarrollo": "vite",
+    "construir": "tsc --noEmit && vite build",
+    "probar": "npm run construir && vite preview --host --port 8080 --strictPort",
+    "pruebas": "node --test \"pruebas/*.test.ts\""
+  },
+  "dependencies": {
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6"
+  }
+}

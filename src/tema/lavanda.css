@@ -1,0 +1,110 @@
+/* =====================================================================
+   LAVANDA. El único archivo con colores, vidrio, movimiento y letras.
+   Para cambiar el estilo de toda la app se edita aquí, no en las pantallas.
+   ===================================================================== */
+
+/* ----- Letras: van dentro de la app. Licencias en public/licencias ----- */
+@font-face { font-family: "Unbounded"; src: url("../letras/unbounded.woff2") format("woff2"); font-weight: 200 900; font-display: swap; }
+@font-face { font-family: "Figtree"; src: url("../letras/figtree.woff2") format("woff2"); font-weight: 300 900; font-display: swap; }
+
+:root {
+  --letra-numeros: "Unbounded", "Figtree", sans-serif; /* títulos y números */
+  --letra-texto: "Figtree", system-ui, sans-serif;     /* todo lo demás */
+
+  /* ----- Movimiento: duraciones y curvas ----- */
+  --t-viaje: 520ms;    /* el anillo entre pantallas */
+  --t-entrada: 420ms;  /* un bloque que entra */
+  --t-salida: 180ms;   /* lo que se va */
+  --t-hoja: 260ms;     /* la hoja que sube */
+  --t-cambio: 200ms;   /* un estado que cambia: aviso, ojo, arco elegido */
+  --t-toque: 120ms;    /* respuesta al dedo */
+  --t-cuenta: 650ms;   /* un número que cuenta, un arco que crece */
+  --t-dibujo: 420ms;   /* una línea que se dibuja */
+  --t-paso: 36ms;      /* espera entre un bloque de la lista y el siguiente */
+  --t-espera: 1400ms;  /* pulso de "cargando" */
+  --curva: cubic-bezier(.2, .8, .2, 1);
+  --curva-sale: cubic-bezier(.4, 0, 1, 1);
+  --paso-corto: 14px;  /* cuánto sube un bloque al entrar */
+}
+
+/* ----- Colores en modo claro ----- */
+:root {
+  color-scheme: light;
+  --fondo: #F3F0F6; /* Bruma lila: fondo */
+  --circulo-1: #DAD2F2; /* Lavanda pálida: círculo del fondo */
+  --circulo-2: #CDE7D6; /* Salvia pálida: círculo del fondo */
+  --circulo-3: #F6E6B8; /* Mantequilla pálida: círculo del fondo */
+  --orbita: #D3CCDF; /* Órbita lila: órbitas finas del fondo */
+  --toque: #FFFDF8; /* Marfil: tinte del vidrio y fondo al tocar */
+  --texto: #1B1A17; /* Tinta: texto y cifras */
+  --texto-2: #57525F; /* Pizarra lila: texto secundario */
+  --acento: #54459C; /* Lavanda honda: línea del gráfico y bordes del botón */
+  --sube: #2A6143; /* Musgo oscuro: lo que sube */
+  --relleno: #C9BFF2; /* Lavanda pastel: botón principal, opción elegida y arco de Corriente */
+  --sobre-relleno: #1B1A17;
+  --borde-relleno: var(--acento);
+  --arco-1: var(--relleno);
+  --arco-2: #A9D8BA; /* Salvia pastel: arco de Ahorro 1 */
+  --arco-3: #F2D98F; /* Mantequilla: arco de Efectivo */
+  --arco-deuda: #F4A28E; /* Bermellón pastel: arco de la deuda */
+  --filo-1: #6A5BB5; /* Filo lavanda: filo del arco de Corriente */
+  --filo-2: #3B7D5A; /* Filo musgo: filo del arco de Ahorro 1 */
+  --filo-3: #8A6A14; /* Filo mantequilla: filo del arco de Efectivo */
+  --filo-deuda: #B5341E; /* Ladrillo: filo de la deuda */
+  --deuda: #A32E1A; /* Ladrillo oscuro: deuda en texto */
+  --linea: #CBC4D8; /* Línea lila: líneas de separación */
+  --control: #6F6880; /* Lila gris: bordes de controles */
+  --canto: #736C89; /* Canto: borde del vidrio */
+  --vidrio: rgba(255,253,248,.55);
+  --vidrio-barra: rgba(255,253,248,.68);
+  --vidrio-hoja: rgba(255,253,248,.84);
+  --vidrio-hoja-solida: rgba(255,253,248,.98);
+  --brillo: rgba(255,255,255,.7);
+  --velo: rgba(35,28,58,.42);
+}
+
+/* ----- Colores en modo oscuro ----- */
+:root[data-modo="oscuro"] {
+  color-scheme: dark;
+  --fondo: #17131F; /* Ciruela: fondo */
+  --circulo-1: #332A54; /* Lavanda nocturna: círculo del fondo */
+  --circulo-2: #1D3529; /* Musgo hondo: círculo del fondo */
+  --circulo-3: #3A3018; /* Mantequilla honda: círculo del fondo */
+  --orbita: #3A334C; /* Órbita lila: órbitas finas del fondo */
+  --toque: #332C44; /* Ciruela clara: fondo al tocar */
+  --texto: #F1EADB; /* Crema: texto y cifras */
+  --texto-2: #BDB5C9; /* Lila claro: texto secundario */
+  --acento: #CFC6F7; /* Lavanda pastel: línea del gráfico, botón y arco de Corriente */
+  --sube: #A8DDBB; /* Salvia pastel: lo que sube y arco de Ahorro 1 */
+  --relleno: var(--acento);
+  --sobre-relleno: #17131F;
+  --borde-relleno: var(--acento);
+  --arco-1: var(--acento);
+  --arco-2: var(--sube);
+  --arco-3: #F2DB98; /* Mantequilla: arco de Efectivo */
+  --arco-deuda: #FFA38F; /* Bermellón pastel: deuda, en arco y en texto */
+  --filo-1: var(--arco-1);
+  --filo-2: var(--arco-2);
+  --filo-3: var(--arco-3);
+  --filo-deuda: var(--arco-deuda);
+  --deuda: var(--arco-deuda);
+  --linea: #463E5A; /* Línea lila: líneas de separación */
+  --control: #958DA8; /* Lila medio: bordes de controles */
+  --canto: #8F87A6; /* Canto: borde del vidrio */
+  --vidrio: rgba(48,41,66,.58);
+  --vidrio-barra: rgba(48,41,66,.7);
+  --vidrio-hoja: rgba(42,36,58,.86);
+  --vidrio-hoja-solida: rgba(42,36,58,.98);
+  --brillo: rgba(255,255,255,.12);
+  --velo: rgba(8,6,14,.6);
+}
+
+/* ----- Vidrio -----
+   Dónde: tarjetas, barra de abajo y hojas. Los valores van escritos tal cual, sin
+   variables, y con las dos formas (con y sin -webkit-) por fallos conocidos de Safari.
+   Se apaga mientras viaja el anillo (data-viaje), mientras entran los bloques (data-entrada) y debajo de una hoja abierta (data-hoja). */
+:root[data-vidrio="si"]:not([data-viaje]):not([data-entrada]):not([data-fundido]):not([data-hoja]) .vidrio { -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+:root[data-vidrio="si"] .hoja[data-fase="abierta"] .vidrio-hoja { -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+/* Sin desenfoque, la hoja va casi sólida para que no se mezclen los textos de atrás */
+:root:not([data-vidrio="si"]) .vidrio-hoja { background: var(--vidrio-hoja-solida); }
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .vidrio-hoja { background: var(--vidrio-hoja-solida); } }
