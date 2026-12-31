@@ -27,6 +27,7 @@ export type Movimiento = {
   reparte?: Parte[];         // gasto compartido: cuánto le toca a cada amigo. Lo demás es "Mi parte" (4.8)
   amigo?: string; sobra?: Centavos; // cobro: quién te pagó. En "cubre" va qué pagó, y "sobra" es lo que te dio de más, un ingreso (4.4)
   deuda?: string;            // abono: a qué deuda. Lleva categoría solo si es gasto (3.2)
+  incluido?: boolean;        // ya estaba en el saldo inicial: no mueve la cuenta ni cuenta en el mes, pero deja saldado lo de tu amigo (1.2)
   corrige?: { pago: string; monto: Centavos }[]; // al borrarlo se corrigieron estos pagos (9.6)
   borrado?: number;
 };

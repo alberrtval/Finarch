@@ -1,7 +1,7 @@
 /* El primer día no se bloquea: la app pregunta si eso pasó después de anotar tu saldo (1.2) */
 import { useState } from "react";
 import { almacen } from "../estado.ts";
-import { MENSAJE, ajustarCobros, anotar, avisoCuadre, categoriaDeMas, deMas, editar, esPrimerDia, tocadas } from "../logica/acciones.ts";
+import { MENSAJE, ajustarCobros, anotar, avisoCuadre, categoriaDeMas, deMas, editar, esPrimerDia, mismoSitio, segunRespuestas, tocadas } from "../logica/acciones.ts";
 import type { AvisoCuadre, DeMas, Hecho } from "../logica/acciones.ts";
 import { formatear } from "../logica/dinero.ts";
 import { larga } from "../logica/fechas.ts";
@@ -20,7 +20,7 @@ const nada = () => {};
 export function useATiempo() { const [nace] = useState(() => performance.now()); return (f: () => void) => { if (performance.now() - nace > 350) f(); }; }
 
 export function usePrimerDia() {
-  const [espera, setEspera] = useState<{ m: Movimiento; x: Extra; cuadre?: AvisoCuadre; demas?: DeMas[]; faltan?: Movimiento[] } | null>(null), hoja = usePregunta();
+  const [espera, setEspera] = useState<{ m: Movimiento; x: Extra; cuadre?: AvisoCuadre; demas?: DeMas[]; faltan?: Movimiento[]; incluidos?: string[] } | null>(null), hoja = usePregunta();
   function probar(m: Movimiento, x: Extra): Hecho {
     const { libro, hoy } = almacen.estado(); let cambios = [...(x.previos ?? [])];
     for (const [i, y] of [m, ...(x.tambien ?? [])].entries()) {
@@ -38,18 +38,25 @@ export function usePrimerDia() {
     if (cuadre) { setEspera({ m, x, cuadre }); hoja.abrir(); return; }
     void almacen.guardar([...r.cambios, ...(x.ademas?.(aplicar(e.libro, r.cambios)) ?? [])]);
     /* Si el saldo no alcanza, avisa y no bloquea (0.6) */
-    const l = almacen.estado().libro, s = saldos(l), corta = tocadas(m).map(c => l.cuentas[c]!).find(c => !esCredito(c) && (s[c.id] ?? 0) < 0);
+    const l = almacen.estado().libro, s = saldos(l), corta = (m.incluido ? [] : tocadas(m)).map(c => l.cuentas[c]!).find(c => !esCredito(c) && (s[c.id] ?? 0) < 0);
     almacen.avisar(corta ? `${x.texto}. ${corta.nombre} quedó en ${e.oculto ? "negativo" : formatear(s[corta.id]!)}` : x.texto, "bien", corta ? { dura: 5000 } : {});
     x.alGuardar();
+  }
+  /* Con "¿Ya me pagó?", cada respuesta vale solo para su movimiento (1.2 y 4.9) */
+  function responder(incluido: boolean) {
+    const { m, x, faltan, incluidos = [] } = espera!, van = incluido ? [...incluidos, faltan![0]!.id] : incluidos, resto = faltan!.slice(1), juntos = !!x.tambien?.length;
+    if (resto.length && (juntos || !incluido)) { setEspera({ ...espera!, faltan: resto, incluidos: van }); return; }
+    const r = segunRespuestas([m, ...(x.tambien ?? [])], van);
+    if (!r) { hoja.cerrar(); almacen.avisar("No se guardó nada: ya estaba incluido"); return; }
+    hoja.ocultar(); guardar(r[0]!, { ...x, tambien: r.slice(1) });
   }
   return {
     guardar(m: Movimiento, x: Extra) {
       const l = almacen.estado().libro, a = x.edita, faltan = [m, ...(x.tambien ?? [])].filter(y => esPrimerDia(l, y)); // la pregunta sale con cada movimiento de ese día (1.2)
       /* Al corregir solo se vuelve a preguntar si cambió la fecha o la cuenta */
-      if (probar(m, x).ok && faltan.length && !(a && a.fecha === m.fecha && tocadas(a).join() === tocadas(m).join())) { setEspera({ m, x, faltan }); hoja.abrir(); } else guardar(m, x);
+      if (probar(m, x).ok && faltan.length && !(a && mismoSitio(a, m))) { setEspera({ m, x, faltan }); hoja.abrir(); } else guardar(m, x);
     },
-    pregunta: <Hoja abierta={hoja.abierta} titulo={espera?.demas ? "Ya te había pagado" : espera?.cuadre ? "Ya habías cuadrado" : "¿Fue después?"} alCerrar={hoja.cerrar} alSalir={nada}>{espera?.demas ? <PideDeMas lista={espera.demas} l={almacen.estado().libro} fijas={categoriaDeMas(almacen.estado().libro, espera.m)} alElegir={(real, cat) => { hoja.ocultar(); guardar(espera.m, { ...espera.x, arreglo: ajustarCobros(almacen.estado().libro, espera.m, almacen.ahora(), real, cat) }); }} alNo={hoja.cerrar} /> : espera?.cuadre ? <PideCuadre a={espera.cuadre} boton="Guardar igual" alSi={() => { hoja.ocultar(); guardar(espera.m, espera.x, true); }} alNo={hoja.cerrar} /> : espera?.faltan?.[0] && <Contenido key={espera.faltan[0].id} m={espera.faltan[0]} previos={espera.x.previos ?? []}
-      alSi={() => { const faltan = espera.faltan!.slice(1); if (faltan.length) { setEspera({ ...espera, faltan }); return; } hoja.ocultar(); guardar(espera.m, espera.x); }} alNo={() => { hoja.cerrar(); almacen.avisar("No se guardó nada: ya estaba incluido"); }} />}</Hoja>,
+    pregunta: <Hoja abierta={hoja.abierta} titulo={espera?.demas ? "Ya te había pagado" : espera?.cuadre ? "Ya habías cuadrado" : "¿Fue después?"} alCerrar={hoja.cerrar} alSalir={nada}>{espera?.demas ? <PideDeMas lista={espera.demas} l={almacen.estado().libro} fijas={categoriaDeMas(almacen.estado().libro, espera.m)} alElegir={(real, cat) => { hoja.ocultar(); guardar(espera.m, { ...espera.x, arreglo: ajustarCobros(almacen.estado().libro, espera.m, almacen.ahora(), real, cat) }); }} alNo={hoja.cerrar} /> : espera?.cuadre ? <PideCuadre a={espera.cuadre} boton="Guardar igual" alSi={() => { hoja.ocultar(); guardar(espera.m, espera.x, true); }} alNo={hoja.cerrar} /> : espera?.faltan?.[0] && <Contenido key={espera.faltan[0].id} m={espera.faltan[0]} previos={espera.x.previos ?? []} juntos={!!espera.x.tambien?.length} alSi={() => responder(false)} alNo={() => responder(true)} />}</Hoja>,
   };
 }
 /* Aviso por un cuadre (9.4): no bloquea */
@@ -84,14 +91,14 @@ function PideCategoria({ total, l, alElegir, alNo }: { total: number; l: Libro; 
   const aTiempo = useATiempo();
   return <div className="cambia"><h2 className="nombre">Te quedan <Monto v={total} /> de más</h2><p>Es un ingreso. ¿En qué categoría entra?</p><Elegir valor="" alElegir={c => aTiempo(() => alElegir(c))} lista={paraAnotar(l, "ingreso").tuyas.map(c => ({ id: c.id, nombre: c.nombre }))} /><div className="acciones una"><button className="boton lleno toca" onClick={alNo}>Cancelar</button></div></div>;
 }
-function Contenido({ m, previos, alSi, alNo }: { m: Movimiento; previos: Cambio[]; alSi: () => void; alNo: () => void }) {
+function Contenido({ m, previos, juntos, alSi, alNo }: { m: Movimiento; previos: Cambio[]; juntos: boolean; alSi: () => void; alNo: () => void }) {
   const l = aplicar(almacen.estado().libro, previos), suyas = tocadas(m).map(x => l.cuentas[x]!).filter(x => x.desde === m.fecha), aTiempo = useATiempo();
   return (
     <>
       <h2 className="nombre">{nombreDe(l, m)}, <Monto v={m.monto} /></h2>
       {suyas.map(c => <p key={c.id} className="texto-2">Ese día anotaste que {esCredito(c) ? "debías" : "tenías"} <Monto v={c.inicial!} /> en {c.nombre}.</p>)}
       <p>¿Esto fue después?</p>
-      <div className="acciones una"><button className="boton lleno toca" onClick={() => aTiempo(alSi)}>Fue después: guardar</button><button className="boton claro toca" onClick={() => aTiempo(alNo)}>Ya estaba incluido: no guardar</button></div>
+      <div className="acciones una"><button className="boton lleno toca" onClick={() => aTiempo(alSi)}>Fue después{!juntos && ": guardar"}</button><button className="boton claro toca" onClick={() => aTiempo(alNo)}>Ya estaba incluido{!juntos && ": no guardar"}</button></div>
     </>
   );
 }

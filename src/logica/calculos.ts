@@ -7,6 +7,7 @@ import type { Libro, Movimiento, Parte, Plantilla } from "./libro.ts";
 
 /* Qué cuentas toca un movimiento y cuánto cambia el dinero en cada una */
 export function efectos(m: Movimiento): [cuenta: string, cambio: Centavos][] {
+  if (m.incluido) return []; // ya estaba en tu saldo inicial (1.2)
   if (m.clase === "ingreso" || m.clase === "ajuste" || m.clase === "cobro") return [[m.cuenta, m.monto]];
   if (m.clase === "gasto" || m.clase === "abono") return [[m.cuenta, -m.monto]];
   return [[m.cuenta, -m.monto - (m.comision ?? 0)], [m.destino!, m.monto]];
@@ -32,7 +33,7 @@ export function porPagar(l: Libro, tarjeta: string, movs = vivos(l)): PorPagar[]
   const c = l.cuentas[tarjeta]; if (!c) return [];
   const lista: PorPagar[] = [];
   if (c.inicial) lista.push({ id: "inicial", nombre: YA_DEBIAS, fecha: c.desde, monto: c.inicial, cubierto: 0, por: [] });
-  for (const m of movs) if (m.cuenta === tarjeta && (m.clase === "gasto" || (m.clase === "ajuste" && m.monto < 0))) lista.push({ id: m.id, nombre: nombreDe(l, m), fecha: m.fecha, monto: Math.abs(m.monto), cubierto: 0, por: [] });
+  for (const m of movs) if (m.cuenta === tarjeta && !m.incluido && (m.clase === "gasto" || (m.clase === "ajuste" && m.monto < 0))) lista.push({ id: m.id, nombre: nombreDe(l, m), fecha: m.fecha, monto: Math.abs(m.monto), cubierto: 0, por: [] });
   const poner = (x: PorPagar | undefined, p: Movimiento, tope: Centavos) => { const v = x ? Math.min(tope, x.monto - x.cubierto) : 0; if (v <= 0) return 0; x!.cubierto += v; x!.por.push({ pago: p.id, monto: v }); return v; };
   /* Primero, lo que cada pago cubrió el día que lo hiciste. Eso ya no cambia, aunque después anotes algo más viejo */
   const sobras = new Map<string, Centavos>();
@@ -59,8 +60,8 @@ function cubrir(lista: PorPagar[], monto: Centavos, marcadas: string[]): Parte[]
 const suma = (a: Parte[] = []) => a.reduce((s, x) => s + x.monto, 0);
 export const miParte = (m: Movimiento): Centavos => m.monto - suma(m.reparte);
 /* Lo que un movimiento cuenta como gasto o como ingreso del mes. De un gasto compartido, solo tu parte */
-export const gastoDe = (m: Movimiento): Centavos => (m.clase === "gasto" ? miParte(m) : m.clase === "abono" && m.categoria ? m.monto : 0);
-export const ingresoDe = (m: Movimiento): Centavos => (m.clase === "ingreso" ? m.monto : m.clase === "cobro" ? m.sobra ?? 0 : 0);
+export const gastoDe = (m: Movimiento): Centavos => (m.incluido ? 0 : m.clase === "gasto" ? miParte(m) : m.clase === "abono" && m.categoria ? m.monto : 0);
+export const ingresoDe = (m: Movimiento): Centavos => (m.incluido ? 0 : m.clase === "ingreso" ? m.monto : m.clase === "cobro" ? m.sobra ?? 0 : 0);
 /* Lo que cada amigo te debe, de lo más antiguo a lo más nuevo, y qué pago cubrió cada cosa */
 export function porCobrar(l: Libro, amigo: string, movs = vivos(l)): PorPagar[] {
   const lista: PorPagar[] = movs.flatMap(m => { const x = m.clase === "gasto" ? m.reparte?.find(p => p.id === amigo) : undefined; return x ? [{ id: m.id, nombre: nombreDe(l, m), fecha: m.fecha, monto: x.monto, cubierto: 0, por: [] }] : []; });

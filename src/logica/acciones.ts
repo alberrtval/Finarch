@@ -63,13 +63,18 @@ const limpio = (m: Movimiento): Movimiento => Object.fromEntries(Object.entries(
 /* Toca el primer día de alguna de sus cuentas: la app pregunta si fue después de anotar el saldo (1.2) */
 export const esPrimerDia = (l: Libro, m: Movimiento) => tocadas(m).some(c => l.cuentas[c]?.desde === m.fecha);
 
+export const mismoSitio = (a: Movimiento, m: Movimiento) => a.fecha === m.fecha && tocadas(a).join() === tocadas(m).join();
+/* Un gasto y sus pagos de "¿Ya me pagó?", con lo que respondiste de cada uno: cada respuesta vale solo para su movimiento. Si todo ya estaba incluido, no hay nada que guardar */
+export const segunRespuestas = (movs: Movimiento[], incluidos: string[]): Movimiento[] | null => (movs.every(m => incluidos.includes(m.id)) ? null : movs.map(m => (incluidos.includes(m.id) ? { ...m, incluido: true } : m)));
+
 /* ---- Editar (9.8) ---- */
 /* arreglo: cómo quedan los pagos de tus amigos. Va junto, para decidir una sola vez si una cuenta se reabre */
 export function editar(l: Libro, m: Movimiento, hoy: Fecha, arreglo: Cambio[] = []): Hecho {
   const a = l.movimientos[m.id]; if (!a || a.borrado || a.clase === "ajuste") return no("monto");
   /* Una cuenta cerrada que ya tenía este movimiento lo conserva */
   const mias = tocadas(a), abierto = aplicar(l, mias.flatMap((id): Cambio[] => { const c = l.cuentas[id]; return c?.cerrada ? [{ t: "cuentas", v: sinCierre(c) }] : []; }));
-  const r = anotar(abierto, m, hoy); return r.ok ? { ok: true, cambios: conReapertura(l, conSobraUsada(l, [...r.cambios, ...arreglo], a.clase === "cobro" ? (a.cubre ?? []).map(p => p.id) : [m.id])) } : r;
+  /* Lo que ya estaba en tu saldo inicial sigue así, salvo que cambies su día o su cuenta (1.2) */
+  const { incluido: _, ...suelto } = m, r = anotar(abierto, a.incluido && mismoSitio(a, m) ? { ...suelto, incluido: true } : suelto, hoy); return r.ok ? { ok: true, cambios: conReapertura(l, conSobraUsada(l, [...r.cambios, ...arreglo], a.clase === "cobro" ? (a.cubre ?? []).map(p => p.id) : [m.id])) } : r;
 }
 /* Si un amigo te había dado de más y ahora le falta algo de ese mismo gasto (subiste su parte, o quitaste otro pago), lo que sobraba lo cubre y deja de ser ingreso (4.4) */
 function conSobraUsada(l: Libro, cambios: Cambio[], gastos: string[]): Cambio[] {

@@ -29,6 +29,7 @@ export function HojaMovimiento({ id, abierta, alCerrar, alSalir }: { id: string;
         <h2 className="nombre">{nombreDe(l, m)}</h2>
         <p className="texto-2">{recorrido(l, m)} · {larga(m.fecha)}</p>
         <div className="grande"><b className="num"><Monto v={m.monto} /></b></div>
+        {m.incluido && <p className="texto-2">Ya estaba en tu saldo inicial: no cambió tu cuenta</p>}
         {!!m.comision && <p className="texto-2">Más <Monto v={m.comision} /> de comisión</p>}
         {m.reparte && <div className="cambia"><p>Tu parte: <Monto v={miParte(m)} /></p>{m.reparte.map(p => { const x = porCobrar(l, p.id).find(y => y.id === id), falta = x ? x.monto - x.cubierto : 0; return <p key={p.id} className="texto-2">{l.amigos[p.id]?.nombre}: <Monto v={p.monto} />{falta <= 0 ? ", ya te pagó" : x!.cubierto ? <>, faltan <Monto v={falta} /></> : ", te lo debe"}</p>; })}</div>}
         {!!m.sobra && <p className="texto-2"><Monto v={m.sobra} /> de más, cuentan como ingreso</p>}

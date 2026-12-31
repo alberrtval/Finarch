@@ -1,8 +1,8 @@
 /* Gasto compartido y Deudas, con los números de las reglas 3.1, 3.2, 4.2, 4.8 a 4.11, 9.5 y 9.6 */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ajustarCobros, amigoEnUso, anotar, borrar, categoriaDeMas, cerrar, comoEstaban, deMas, deudaAbonada, editar, yaCobrado } from "../src/logica/acciones.ts";
-import { faltaDe, faltaDeuda, gastoDe, partesIguales, porCobrar, repartoCobro, repartoEditado, resumenMes, resumir, saldos } from "../src/logica/calculos.ts";
+import { ajustarCobros, amigoEnUso, anotar, borrar, categoriaDeMas, cerrar, comoEstaban, deMas, deudaAbonada, editar, segunRespuestas, yaCobrado } from "../src/logica/acciones.ts";
+import { faltaDe, faltaDeuda, gastoDe, partesIguales, porCobrar, porPagar, repartoCobro, repartoEditado, resumenMes, resumir, saldos } from "../src/logica/calculos.ts";
 import { aplicar } from "../src/logica/libro.ts";
 import type { Cambio, Deuda, Libro, Movimiento } from "../src/logica/libro.ts";
 import { base, hacer } from "./ayuda.ts";
@@ -151,4 +151,25 @@ test("si el gasto y su pago se compensan, la cuenta cerrada sigue cerrada", () =
 test("borrar uno de dos pagos: lo que sobraba del otro cubre lo que vuelve a faltar (4.4)", () => {
   let l = cobro(pedido(), 1000, { id: "c1" }); l = cobro(l, 1500, { id: "c2", cubre: [{ id: "pedido", monto: 1000 }], sobra: 500, categoria: "otros-ingresos" });
   assert.deepEqual(foto(aplicar(l, borrar(l, "c1", 9))), [62000, 5500, 1000, 0, 500, 0, 95500]);
+});
+
+test("primer día, un gasto y \"¿Ya me pagó?\" juntos: cada respuesta vale solo para su movimiento (1.2 y 4.9)", () => {
+  const DIA = "2026-04-02", g: Movimiento = { id: "g", clase: "gasto", fecha: DIA, creado: 1, monto: 3000, cuenta: "corriente", categoria: "comida", reparte: [{ id: "a1", monto: 2000 }] }, p: Movimiento = { id: "p", clase: "cobro", fecha: DIA, creado: 2, monto: 2000, cuenta: "efectivo", amigo: "a1", cubre: [{ id: "g", monto: 2000 }] };
+  const con = (...inc: string[]) => { let l = inicio(); for (const m of segunRespuestas([g, p], inc) ?? []) { const x = anotar(l, m, HOY); assert.ok(x.ok); l = aplicar(l, x.ok ? x.cambios : []); } return l; };
+  /* corriente, efectivo, gasto, ingreso, te deben, debes, total */
+  assert.deepEqual(foto(con()), [62000, 6000, 1000, 0, 0, 0, 96000]);
+  assert.deepEqual(foto(con("p")), [62000, 4000, 1000, 0, 0, 0, 94000]);
+  assert.deepEqual(foto(con("g")), [65000, 6000, 0, 0, 0, 0, 99000]);
+  assert.deepEqual(con("g", "p"), inicio()); // nada que guardar
+  /* Corregir la nota no mueve la cuenta. Cambiar el día sí: deja de estar incluido */
+  const l = con("g"), pon = (mas: Partial<Movimiento>) => { const { incluido: _, ...m } = l.movimientos["g"]!, x = editar(l, { ...m, ...mas }, HOY); assert.ok(x.ok); return aplicar(l, x.ok ? x.cambios : []); };
+  assert.deepEqual(foto(pon({ nota: "Pedido" })), foto(l)); assert.equal(pon({ fecha: "2026-04-03" }).movimientos["g"]!.incluido, undefined); assert.equal(saldos(pon({ fecha: "2026-04-03" }))["corriente"], 62000);
+  /* Borrar el gasto: ninguna respuesta mueve lo que ya estaba incluido, y "Deshacer" lo deja igual */
+  const q = con("p"), no = borrar(q, "g", 9), si = borrar(q, "g", 9, false, true);
+  assert.deepEqual(foto(aplicar(q, no)), [65000, 4000, 0, 0, 0, 0, 97000]); assert.deepEqual(foto(aplicar(q, si)), [65000, 4000, 0, 0, 0, 2000, 97000]); assert.deepEqual(foto(aplicar(aplicar(q, si), comoEstaban(q, si))), foto(q));
+});
+test("con tarjeta: una compra ya incluida no se suma a \"Por pagar\", y el amigo que falta sigue debiendo (1.2)", () => {
+  const DIA = "2026-04-02", g: Movimiento = { id: "g", clase: "gasto", fecha: DIA, creado: 1, monto: 3000, cuenta: "tc", categoria: "comida", reparte: [{ id: "a1", monto: 1000 }, { id: "a2", monto: 1000 }] }, p: Movimiento = { id: "p", clase: "cobro", fecha: DIA, creado: 2, monto: 1000, cuenta: "efectivo", amigo: "a1", cubre: [{ id: "g", monto: 1000 }] };
+  let l = inicio(); for (const m of segunRespuestas([g, p], ["g"])!) { const x = anotar(l, m, HOY); assert.ok(x.ok); l = aplicar(l, x.ok ? x.cambios : []); }
+  assert.equal(saldos(l)["tc"], -12000); assert.deepEqual(porPagar(l, "tc").map(x => x.monto), [12000]); assert.equal(saldos(l)["efectivo"], 5000); assert.equal(r(l).teDeben, 1000);
 });
