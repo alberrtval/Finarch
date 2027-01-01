@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { almacen, useEstado } from "../estado.ts";
 import { codigo } from "../logica/almacen.ts";
+import type { Almacen } from "../logica/almacen.ts";
 import { avisoCuadre, cuadrar } from "../logica/acciones.ts";
 import type { Arreglo, AvisoCuadre } from "../logica/acciones.ts";
 import { saldoAl } from "../logica/calculos.ts";
@@ -17,15 +18,15 @@ import { Hoja, usePregunta } from "../piezas/Hoja.tsx";
 import { PideCuadre } from "../piezas/PrimerDia.tsx";
 import { Cabecera, Monto, Segun, Vacio, turno } from "../piezas/comunes.tsx";
 
-/* Lo que ya escribiste se conserva si vas a "Ya me acordé, lo anoto" y vuelves */
+/* Lo que ya escribiste se conserva si vas a "Ya me acordé, lo anoto" y vuelves. de: el almacén de quien lo escribió, para que no le aparezca a otra persona (11.13) */
 const nada = () => {};
 type Escrito = { texto: string; favor?: boolean };
-let guardado: { fecha: Fecha; escrito: Record<string, Escrito>; vistas: string[] } | null = null;
+let guardado: { de: Almacen; fecha: Fecha; escrito: Record<string, Escrito>; vistas: string[] } | null = null;
 export type Pedido = { cuenta: string; fecha: Fecha; real: Centavos; falta: Centavos };
 export const leerPedido = (t: string): Pedido | null => { try { return JSON.parse(t) as Pedido; } catch { return null; } };
 
 export function Cuadrar({ id }: { id?: string }) {
-  const { libro: l, hoy } = useEstado(), [antes] = useState(() => guardado);
+  const { libro: l, hoy } = useEstado(), [antes] = useState(() => (guardado?.de === almacen ? guardado : null));
   const [fecha, setFecha] = useState(antes?.fecha ?? hoy), [escrito, setEscrito] = useState<Record<string, Escrito>>(antes?.escrito ?? {}), [vistas, setVistas] = useState<string[]>(antes?.vistas ?? []);
   const [espera, setEspera] = useState<{ a: AvisoCuadre; cambios: Cambio[]; texto: string } | null>(null), hoja = usePregunta();
   useEffect(() => { guardado = null; }, []);
@@ -50,7 +51,7 @@ export function Cuadrar({ id }: { id?: string }) {
         {lista.map((c, i) => {
           const x = escrito[c.id] ?? { texto: "" }, cr = esCredito(c), app = saldoAl(l, c.id, fecha), monto = aCentavos(x.texto), real = cr && !x.favor ? -monto : monto, falta = real - app;
           const hecho = x.texto !== "" && c.cuadre?.fecha === fecha && c.cuadre.saldo === real && !falta, poner = (y: Partial<Escrito>) => { setEscrito({ ...escrito, [c.id]: { ...x, ...y } }); setVistas(vistas.filter(v => v !== c.id)); };
-          const acordar = () => { guardado = { fecha, escrito, vistas }; const p: Pedido = { cuenta: c.id, fecha, real, falta }; ir({ pantalla: "anotar", id: JSON.stringify(p) }); };
+          const acordar = () => { guardado = { de: almacen, fecha, escrito, vistas }; const p: Pedido = { cuenta: c.id, fecha, real, falta }; ir({ pantalla: "anotar", id: JSON.stringify(p) }); };
           /* Qué botón resalta (1.16) */
           const gaste = c.tipo === "efectivo" && falta < 0, mal = c.tipo === "efectivo" && falta > 0, tono = (si: boolean) => `boton ${si ? "lleno" : "claro"} toca`;
           return (

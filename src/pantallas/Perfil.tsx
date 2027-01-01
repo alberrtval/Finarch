@@ -1,4 +1,4 @@
-import { useEstado, useModo, useVidrio, useVidrioSolo } from "../estado.ts";
+import { sesion, useEstado, useModo, useSesion, useVidrio, useVidrioSolo } from "../estado.ts";
 import { ponerModo, ponerVidrio } from "../navegacion/ajustes.ts";
 import type { Modo } from "../navegacion/ajustes.ts";
 import { fundir } from "../navegacion/viaje.ts";
@@ -6,11 +6,13 @@ import { ir } from "../navegacion/ruta.ts";
 import { amigosDe, cuentasDe, deudasDe, plantillasDe, tuyas } from "../logica/libro.ts";
 import { Renglon } from "../piezas/campos.tsx";
 import { Cabecera, Opciones, Segun, turno } from "../piezas/comunes.tsx";
+import { Hoja, usePregunta } from "../piezas/Hoja.tsx";
 
+const nada = () => {};
 const cuantas = (n: number, una: string, varias: string) => (n ? `${n} ${n === 1 ? una : varias}` : "Todavía nada");
 
 export function Perfil() {
-  const { libro: l } = useEstado();
+  const { libro: l, sinEnviar: n } = useEstado(), { usuario } = useSesion(), cerrar = usePregunta();
   return (
     <>
       <Cabecera titulo="Perfil" />
@@ -23,7 +25,17 @@ export function Perfil() {
           <Renglon nombre="Categorías" pie={cuantas(tuyas(l, "gasto").length, "de gasto", "de gasto")} alTocar={() => ir({ pantalla: "categorias" })} />
           <Renglon nombre="Ajustes" pie="Modo oscuro y vidrio" alTocar={() => ir({ pantalla: "ajustes" })} />
         </div>
+        {usuario && <div className="enlaces entra" style={turno(1)}>
+          <p className="tu-correo">{usuario.correo}</p>
+          <button type="button" className="boton claro toca ancho" onClick={cerrar.abrir}>Cerrar sesión</button>
+        </div>}
       </Segun></div>
+      <Hoja abierta={cerrar.abierta} titulo="¿Cerrar sesión?" alCerrar={cerrar.cerrar} alSalir={nada}>
+        <h2 className="nombre">¿Cerrar sesión?</h2>
+        {/* Avisa si falta enviar algo (11.6) */}
+        <p className="texto-2">{n > 0 && `Tienes ${n} ${n === 1 ? "cambio" : "cambios"} sin guardar en internet. `}Lo que anotaste sigue en este teléfono y lo verás al entrar otra vez con tu correo.</p>
+        <div className="acciones una"><button className="boton claro toca" onClick={() => sesion.salir()}>Cerrar sesión</button><button className="boton lleno toca" onClick={cerrar.cerrar}>Seguir aquí</button></div>
+      </Hoja>
     </>
   );
 }

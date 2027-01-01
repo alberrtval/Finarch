@@ -10,6 +10,7 @@ const PREFIJO = new URLSearchParams(location.search).has("pruebas") ? "finarch-p
 export const memoria = {
   leer(k: string) { try { return localStorage.getItem(PREFIJO + k); } catch { return null; } },
   guardar(k: string, v: string) { try { localStorage.setItem(PREFIJO + k, v); } catch { /* sin espacio o en modo privado: no pasa nada */ } },
+  borrar(k: string) { try { localStorage.removeItem(PREFIJO + k); } catch { /* en modo privado no había nada */ } },
 };
 export const leerModo = (): Modo => { const m = memoria.leer("modo"); return m === "claro" || m === "oscuro" ? m : "auto"; };
 

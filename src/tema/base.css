@@ -205,6 +205,15 @@ select { appearance: none; -webkit-appearance: none; min-width: 84px; max-width:
 .lista li button { width: 100%; min-height: 52px; display: grid; grid-template-columns: 54px 1fr auto; align-items: center; gap: 8px; text-align: left; }
 .que { min-width: 0; overflow-wrap: anywhere; }
 
+/* ----- Entrar y crear usuario ----- */
+.logo { padding-left: 14px; display: flex; align-items: center; gap: 10px; } .logo svg { width: 36px; height: 36px; fill: none; stroke-width: 4; } .logo path { stroke: var(--filo); }
+.con-ojo { position: relative; display: grid; } .con-ojo .icono { position: absolute; right: 0; top: 0; } .con-ojo input:not(:last-child) { padding-right: 48px; }
+input[aria-invalid="true"] { border-color: var(--deuda); } input[readonly] { border-style: dashed; color: var(--texto-2); }
+input:-webkit-autofill { -webkit-text-fill-color: var(--texto); box-shadow: inset 0 0 0 60px var(--toque); }
+.boton[aria-busy="true"] { cursor: default; } .esperando { animation: pulso var(--t-espera) ease-in-out infinite; }
+.enlaces { display: grid; justify-items: center; gap: 4px; }
+.sobre { display: block; margin: 4px auto 10px; } .tu-correo { text-align: center; font-weight: 600; overflow-wrap: anywhere; -webkit-user-select: text; user-select: text; }
+
 /* ----- Hojas ----- */
 .hoja { position: absolute; inset: 0; z-index: 6; display: flex; align-items: flex-end; justify-content: center; }
 .velo { position: absolute; inset: 0; background: var(--velo); touch-action: manipulation; }
@@ -262,5 +271,5 @@ select { appearance: none; -webkit-appearance: none; min-width: 84px; max-width:
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
-  .anillo[data-carga="cargando"] .pulso { opacity: .5; }
+  .anillo[data-carga="cargando"] .pulso { opacity: .5; } .esperando { opacity: .6; }
 }

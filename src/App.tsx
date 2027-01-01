@@ -1,12 +1,11 @@
 import { memo, useLayoutEffect, useRef, useState } from "react";
-import type { CSSProperties, MouseEvent } from "react";
 import { flushSync } from "react-dom";
-import { Medida, PRUEBAS, almacen, useEstado } from "./estado.ts";
-import type { Medidas } from "./estado.ts";
+import { Medida, PRUEBAS, almacen, useEstado, useSesion } from "./estado.ts";
 import { Cabecera, Segun } from "./piezas/comunes.tsx";
 import type { Estado } from "./logica/almacen.ts";
 import { Anillo } from "./piezas/Anillo.tsx";
 import { Avisos } from "./piezas/Avisos.tsx";
+import { useDobleToque, useEntrada, useMarco } from "./piezas/marco.ts";
 import { cerrarHoja, iniciarRuta, ir } from "./navegacion/ruta.ts";
 import type { Ruta } from "./navegacion/ruta.ts";
 import { tiempo } from "./navegacion/movimiento.ts";
@@ -22,6 +21,7 @@ import { Confirmar } from "./pantallas/Confirmar.tsx";
 import { Abonar, Deudas, FichaDeuda, PantallaDeuda } from "./pantallas/Deudas.tsx";
 import { HojaMovimiento } from "./pantallas/HojaMovimiento.tsx";
 import { HojaPruebas } from "./pantallas/HojaPruebas.tsx";
+import { Entrada } from "./pantallas/Entrada.tsx";
 import { Inicio } from "./pantallas/Inicio.tsx";
 import { Categorias, Cuentas, Fijos, PantallaCategoria, PantallaCuenta, PantallaFijo } from "./pantallas/Listas.tsx";
 import { Mes } from "./pantallas/Mes.tsx";
@@ -31,44 +31,31 @@ import { Ajustes, Perfil } from "./pantallas/Perfil.tsx";
 import { PrimerUso } from "./pantallas/PrimerUso.tsx";
 
 type Capa = { n: number; ruta: Ruta; sale: boolean };
-const DOBLE_TOQUE = 350;
 /* Cada hoja quita solo su propia marca: puede que otra ya esté abriendo */
 const quitarMarca = (h: string) => () => { const d = document.documentElement.dataset; if (d.hoja === h) delete d.hoja; };
 const movimientoFuera = quitarMarca("movimiento"), pruebasFuera = quitarMarca("pruebas");
 const abrirCuenta = (id: string) => ir({ pantalla: "cuenta", id });
-const limitar = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 
-/* El tamaño del anillo sale del tamaño de la pantalla: sirve igual en un celular chico que en uno grande */
-function medir(ancho: number, alto: number): Medidas & { y: number } {
-  const anillo = Math.round(limitar(Math.min(ancho - 120, alto * 0.39), 160, 320));
-  return { ancho, alto, anillo, y: 46 + Math.round(limitar((alto - 780) * 0.2, 0, 32)) };
+/* Con usuario, primero se entra. La app se monta de nuevo si entra otra persona: nada de la anterior queda en pantalla (11.13) */
+export function Raiz() {
+  const { fase, usuario } = useSesion(), [alAbrir] = useState(fase);
+  const de = usuario?.id ?? "";
+  return fase === "sin configurar" || fase === "dentro" ? <App key={de} de={de} recien={alAbrir !== fase} /> : <Entrada />;
 }
 
-export function App() {
-  const marco = useRef<HTMLDivElement>(null), anillo = useRef<HTMLDivElement>(null), cambio = useRef(-1e4);
+function App({ de, recien }: { de: string; recien: boolean }) {
+  const { marco, m, estilo } = useMarco(), { cambio, filtrar } = useDobleToque(recien), anillo = useRef<HTMLDivElement>(null);
   const [capas, setCapas] = useState<Capa[]>([]);
   const [hoja, setHoja] = useState<Ruta["hoja"]>(), [hojaId, setHojaId] = useState("");
-  const [m, setM] = useState(() => medir(innerWidth, innerHeight));
   const { libro, carga } = useEstado(), primera = carga === "lista" && !perfilDe(libro).listo;
   const actual = capas[capas.length - 1]?.ruta ?? { pantalla: "inicio" as const };
   /* Una hoja solo cuenta como abierta si hay algo que mostrar: un movimiento borrado ya no tiene hoja */
   const mov = libro.movimientos[hojaId], tapa = hoja === "pregunta" || (hoja === "movimiento" && (!mov || !!mov.borrado)) ? undefined : hoja;
 
   useLayoutEffect(() => {
-    const el = marco.current!, tomar = () => {
-      const c = el.querySelector(".app")!;
-      setM(a => { const b = medir(c.clientWidth || innerWidth, c.clientHeight || innerHeight); return a.ancho === b.ancho && a.alto === b.alto ? a : b; });
-    };
-    tomar();
-    const o = new ResizeObserver(tomar);
-    o.observe(el);
-    return () => o.disconnect();
-  }, []);
-
-  useLayoutEffect(() => {
     let n = 0, antes: Ruta;
     const quitar = new Set<ReturnType<typeof setTimeout>>();
-    const { ruta, parar } = iniciarRuta((r, animar) => {
+    const { ruta, parar } = iniciarRuta(de, (r, animar) => {
       cambio.current = performance.now();
       if (r.pantalla === antes.pantalla && r.id === antes.id) { antes = r; setHoja(r.hoja); if (r.hojaId) setHojaId(r.hojaId); return; }
       antes = r;
@@ -87,12 +74,7 @@ export function App() {
     return () => { parar(); quitar.forEach(clearTimeout); };
   }, []);
 
-  /* Al abrir la app y al pasar de cargando a contenido, los bloques entran sin vidrio y luego se enciende */
-  useLayoutEffect(() => {
-    const r = document.documentElement; r.dataset.entrada = "si";
-    const id = setTimeout(() => { delete r.dataset.entrada; }, tiempo("entrada") * 1.8);
-    return () => clearTimeout(id);
-  }, [carga]);
+  useEntrada(carga);
 
   /* El vidrio se apaga solo si varios viajes van lentos, avisa una vez y no vuelve a opinar. Tu elección en Ajustes siempre manda */
   useLayoutEffect(() => {
@@ -108,12 +90,6 @@ export function App() {
   /* Debajo de una hoja abierta, el vidrio se apaga: solo la hoja desenfoca */
   useLayoutEffect(() => { if (tapa) document.documentElement.dataset.hoja = tapa; }, [tapa]);
 
-  /* Un doble toque no debe caer en lo que acaba de aparecer debajo del dedo. Las teclas y la cabecera sí responden al instante */
-  const filtrar = (e: MouseEvent) => {
-    if (e.detail > 0 && performance.now() - cambio.current < DOBLE_TOQUE && !(e.target as Element).closest(".teclas, .opciones, .cabecera, .aviso")) { e.stopPropagation(); e.preventDefault(); }
-  };
-
-  const estilo = { "--s": m.anillo + "px", "--x": Math.round((m.ancho - m.anillo) / 2) + "px", "--y": m.y + "px", "--k": 36 / m.anillo } as CSSProperties;
   return (
     <Medida value={m}>
       <div className="marco" ref={marco} style={estilo} onClickCapture={filtrar}>
